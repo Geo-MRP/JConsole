@@ -3,7 +3,11 @@
  */
 package com.gmrp.JConsole.service;
 
+import com.gmrp.JConsole.core.DataEnvelope;
 import io.reactivex.rxjava3.core.Flowable;
+
+import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Output port for data leaving the wrapper.
@@ -14,9 +18,25 @@ import io.reactivex.rxjava3.core.Flowable;
  * </p>
  */
 public interface Service extends AutoCloseable {
-	/** Connects this output to the stream of distinct snapshots. */
-	default void connect(Flowable<Object> updates) {
+	/** Protocol-neutral metadata associated with this output adapter. */
+	default Map<String, String> subscriberMeta() {
+		return Map.of();
+	}
+
+	/** Connects this output to its plugin-filtered stream of distinct snapshots. */
+	default void connect(Flowable<DataEnvelope> updates, Map<String, String> subscriberMeta) {
 		// On-demand adapters may not need a continuous stream.
+	}
+
+	/**
+	 * Connects push and pull output capabilities. Pull adapters call
+	 * {@code pullData.apply(callerMeta)} when a request arrives.
+	 */
+	default void connect(
+			Flowable<DataEnvelope> updates,
+			Map<String, String> subscriberMeta,
+			Function<Map<String, String>, DataEnvelope> pullData) {
+		connect(updates, subscriberMeta);
 	}
 
 	@Override
