@@ -31,7 +31,7 @@ This repository aims to cover the API Wrapper behavior of Console. That is, it's
 ### Initial Setup
 
 Before we get started, you'll need to set up your local environment and get the code from the repository.
-If you don't have [Java 26 or later](https://www.oracle.com/java/technologies/downloads/) and [Maven](https://maven.apache.org/install.html) installed, install those first.
+If you don't have [Java 27 or later](https://www.oracle.com/java/technologies/downloads/) and [Maven](https://maven.apache.org/install.html) installed, install those first.
 
 Clone the repository:
 ```bash
