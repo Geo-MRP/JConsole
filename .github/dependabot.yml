@@ -11,6 +11,11 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "deps"
+    groups:
+      maven-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
@@ -22,3 +27,8 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "ci"
+    groups:
+      github-actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
