@@ -29,9 +29,6 @@ public class WrapperConfig {
 	}
 
 	private void createClientConfig(String clientType) {
-		if (clientType == null)
-			throw new IllegalArgumentException("Missing environment variable: CLIENT");
-
 		ServiceLoader<ClientConfig> clientConfigLoader = ServiceLoader.load(ClientConfig.class);
 		Supplier<ClientConfig> clientConfigSupplier = clientConfigLoader.stream()
 				.filter(provider -> provider.get().getType().equals(clientType))
@@ -41,9 +38,6 @@ public class WrapperConfig {
 	}
 
 	private void createServiceConfig(String serviceType) {
-		if (serviceType == null)
-			throw new IllegalArgumentException("Missing environment variable: SERVICE");
-
 		ServiceLoader<ServiceConfig> serviceConfigLoader = ServiceLoader.load(ServiceConfig.class);
 		Supplier<ServiceConfig> serviceConfigSupplier = serviceConfigLoader.stream()
 				.filter(provider -> provider.get().getType().equals(serviceType))

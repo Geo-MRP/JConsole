@@ -6,11 +6,13 @@ package com.gmrp.JConsole.wrapper;
 import com.gmrp.JConsole.client.Client;
 import com.gmrp.JConsole.service.Service;
 
+import java.time.Duration;
 import java.util.Objects;
 
 public class WrapperBuilder {
 	private Client client;
 	private Service service;
+	private Duration cacheTtl = Wrapper.DEFAULT_CACHE_TTL;
 
 	public WrapperBuilder withClient(Client client) {
 		this.client = client;
@@ -22,9 +24,14 @@ public class WrapperBuilder {
 		return this;
 	}
 
+	public WrapperBuilder withCacheTtl(Duration cacheTtl) {
+		this.cacheTtl = Objects.requireNonNull(cacheTtl);
+		return this;
+	}
+
 	public Wrapper build() {
 		Objects.requireNonNull(client);
 		Objects.requireNonNull(service);
-		return new Wrapper(client, service);
+		return new Wrapper(client, service, cacheTtl);
 	}
 }
