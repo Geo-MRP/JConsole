@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.gmrp.JConsole.client.httpClient.dto;
+package com.gmrp.JConsole.client.http.dto;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
@@ -11,10 +11,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
 
-public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMapUserStateLiveryResponse> {
+public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMapUserStateLivery> {
 
 	@Override
-	public HttpMapUserStateLiveryResponse deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+	public HttpMapUserStateLivery deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
 		JsonToken token = p.currentToken();
 		if (token == JsonToken.VALUE_STRING) {
 			String text = p.getText();
@@ -23,12 +23,12 @@ public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMap
 			}
 			try {
 				int idx = Integer.parseInt(text.trim());
-				return new HttpMapUserStateLiveryResponse(null, idx);
+				return new HttpMapUserStateLivery(null, idx);
 			} catch (NumberFormatException ignored) {
-				return new HttpMapUserStateLiveryResponse(text.trim(), null);
+				return new HttpMapUserStateLivery(text.trim(), null);
 			}
 		} else if (token == JsonToken.VALUE_NUMBER_INT) {
-			return new HttpMapUserStateLiveryResponse(null, p.getIntValue());
+			return new HttpMapUserStateLivery(null, p.getIntValue());
 		} else if (token == JsonToken.START_OBJECT) {
 			JsonNode node = p.getCodec().readTree(p);
 			String acPath = null;
@@ -50,7 +50,7 @@ public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMap
 					}
 				}
 			}
-			return new HttpMapUserStateLiveryResponse(acPath, idx);
+			return new HttpMapUserStateLivery(acPath, idx);
 		} else if (token == JsonToken.VALUE_NULL) {
 			return null;
 		}

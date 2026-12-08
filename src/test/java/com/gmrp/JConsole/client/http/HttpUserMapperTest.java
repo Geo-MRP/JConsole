@@ -1,12 +1,12 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.gmrp.JConsole.client.httpClient;
+package com.gmrp.JConsole.client.http;
 
-import com.gmrp.JConsole.client.httpClient.dto.HttpMapUserResponse;
-import com.gmrp.JConsole.client.httpClient.dto.HttpMapUserStateLiveryResponse;
-import com.gmrp.JConsole.client.httpClient.dto.HttpMapUserStateResponse;
-import com.gmrp.JConsole.client.httpClient.mapper.HttpUserMapper;
+import com.gmrp.JConsole.client.http.dto.HttpMapUser;
+import com.gmrp.JConsole.client.http.dto.HttpMapUserStateLivery;
+import com.gmrp.JConsole.client.http.dto.HttpMapUserState;
+import com.gmrp.JConsole.client.http.mapper.HttpUserMapper;
 import com.gmrp.JConsole.model.User;
 import org.junit.jupiter.api.Test;
 
@@ -28,9 +28,9 @@ class HttpUserMapperTest {
 
 	@Test
 	void shouldMapUserWithCustomAircraftLivery() {
-		HttpMapUserStateLiveryResponse livery = new HttpMapUserStateLiveryResponse("a350", 10071);
-		HttpMapUserStateResponse state = new HttpMapUserStateResponse(0, 240, livery);
-		HttpMapUserResponse dto = new HttpMapUserResponse(
+		HttpMapUserStateLivery livery = new HttpMapUserStateLivery("a350", 10071);
+		HttpMapUserState state = new HttpMapUserState(0, 240, livery);
+		HttpMapUser dto = new HttpMapUser(
 				"100",
 				200,
 				0,
@@ -73,9 +73,9 @@ class HttpUserMapperTest {
 
 	@Test
 	void shouldMapUserWithNumericLivery() {
-		HttpMapUserStateLiveryResponse livery = new HttpMapUserStateLiveryResponse(null, 3);
-		HttpMapUserStateResponse state = new HttpMapUserStateResponse(1, 10, livery);
-		HttpMapUserResponse dto = new HttpMapUserResponse(
+		HttpMapUserStateLivery livery = new HttpMapUserStateLivery(null, 3);
+		HttpMapUserState state = new HttpMapUserState(1, 10, livery);
+		HttpMapUser dto = new HttpMapUser(
 				"101",
 				201,
 				1,
@@ -96,8 +96,8 @@ class HttpUserMapperTest {
 
 	@Test
 	void shouldMapUserWithoutLivery() {
-		HttpMapUserStateResponse state = new HttpMapUserStateResponse(1, 0, null);
-		HttpMapUserResponse dto = new HttpMapUserResponse(
+		HttpMapUserState state = new HttpMapUserState(1, 0, null);
+		HttpMapUser dto = new HttpMapUser(
 				"102",
 				202,
 				2,
@@ -118,7 +118,7 @@ class HttpUserMapperTest {
 
 	@Test
 	void shouldHandleNullStateAndLists() {
-		HttpMapUserResponse dto = new HttpMapUserResponse(
+		HttpMapUser dto = new HttpMapUser(
 				"abc",
 				203,
 				3,

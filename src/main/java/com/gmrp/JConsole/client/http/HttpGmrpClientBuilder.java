@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.gmrp.JConsole.client.httpClient;
+package com.gmrp.JConsole.client.http;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gmrp.JConsole.client.ClientBuilder;

@@ -1,25 +1,25 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.gmrp.JConsole.client.httpClient;
+package com.gmrp.JConsole.client.http;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gmrp.JConsole.client.httpClient.dto.HttpMapResponse;
-import com.gmrp.JConsole.client.httpClient.dto.HttpMapUserStateResponse;
+import com.gmrp.JConsole.client.http.dto.HttpMap;
+import com.gmrp.JConsole.client.http.dto.HttpMapUserState;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-class HttpMapUserStateResponseTest {
+class HttpMapUserStateTest {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
 	@Test
 	void shouldDeserializeStringLivery() throws Exception {
 		String json = "{\"gr\":1,\"as\":8,\"lv\":\"3\"}";
-		HttpMapUserStateResponse state = objectMapper.readValue(json, HttpMapUserStateResponse.class);
+		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
 		assertEquals(1, state.gr());
@@ -32,7 +32,7 @@ class HttpMapUserStateResponseTest {
 	@Test
 	void shouldDeserializeMissingLivery() throws Exception {
 		String json = "{\"gr\":1,\"as\":0}";
-		HttpMapUserStateResponse state = objectMapper.readValue(json, HttpMapUserStateResponse.class);
+		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
 		assertEquals(1, state.gr());
@@ -43,7 +43,7 @@ class HttpMapUserStateResponseTest {
 	@Test
 	void shouldDeserializeObjectLivery() throws Exception {
 		String json = "{\"gr\":1,\"as\":120,\"lv\":{\"ac_path\":\"a350\",\"idx\":10071}}";
-		HttpMapUserStateResponse state = objectMapper.readValue(json, HttpMapUserStateResponse.class);
+		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
 		assertEquals(1, state.gr());
@@ -57,7 +57,7 @@ class HttpMapUserStateResponseTest {
 	@Test
 	void shouldDeserializeIntegerLivery() throws Exception {
 		String json = "{\"gr\":0,\"as\":250,\"lv\":10071}";
-		HttpMapUserStateResponse state = objectMapper.readValue(json, HttpMapUserStateResponse.class);
+		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
 		assertEquals(0, state.gr());
@@ -70,7 +70,7 @@ class HttpMapUserStateResponseTest {
 	@Test
 	void shouldDeserializeNullLivery() throws Exception {
 		String json = "{\"gr\":0,\"as\":0,\"lv\":null}";
-		HttpMapUserStateResponse state = objectMapper.readValue(json, HttpMapUserStateResponse.class);
+		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
 		assertNull(state.lv());
@@ -116,7 +116,7 @@ class HttpMapUserStateResponseTest {
 				}
 				""";
 
-		HttpMapResponse response = objectMapper.readValue(json, HttpMapResponse.class);
+		HttpMap response = objectMapper.readValue(json, HttpMap.class);
 		assertNotNull(response);
 		assertEquals(3, response.userCount());
 		assertEquals(3, response.users().size());

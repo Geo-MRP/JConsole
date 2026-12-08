@@ -1,14 +1,14 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.gmrp.JConsole.client.httpClient;
+package com.gmrp.JConsole.client.http;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.gmrp.JConsole.client.Client;
-import com.gmrp.JConsole.client.httpClient.dto.HttpMapResponse;
-import com.gmrp.JConsole.client.httpClient.mapper.HttpUserMapper;
+import com.gmrp.JConsole.client.http.dto.HttpMap;
+import com.gmrp.JConsole.client.http.mapper.HttpUserMapper;
 import com.gmrp.JConsole.model.User;
 
 import java.net.URI;
@@ -49,11 +49,11 @@ public class HttpGmrpClient implements Client {
 				.thenApply(HttpResponse::body)
 				.thenApply(jsonBody -> {
 					try {
-						HttpMapResponse httpMapResponse = MAPPER.readValue(jsonBody, HttpMapResponse.class);
-						if (httpMapResponse.users() == null) {
+						HttpMap httpMap = MAPPER.readValue(jsonBody, HttpMap.class);
+						if (httpMap.users() == null) {
 							return List.<User>of();
 						}
-						return httpMapResponse.users().stream()
+						return httpMap.users().stream()
 								.map(HttpUserMapper::toDomain)
 								.toList();
 					} catch (JsonProcessingException e) {

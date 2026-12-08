@@ -1,9 +1,9 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.gmrp.JConsole.client.httpClient.mapper;
+package com.gmrp.JConsole.client.http.mapper;
 
-import com.gmrp.JConsole.client.httpClient.dto.HttpMapUserResponse;
+import com.gmrp.JConsole.client.http.dto.HttpMapUser;
 import com.gmrp.JConsole.model.Aircraft;
 import com.gmrp.JConsole.model.AngularVelocity;
 import com.gmrp.JConsole.model.Coordinates;
@@ -22,7 +22,7 @@ public class HttpUserMapper {
 	private HttpUserMapper() {
 	}
 
-	public static User toDomain(HttpMapUserResponse dto) {
+	public static User toDomain(HttpMapUser dto) {
 		if (dto == null) {
 			return null;
 		}
