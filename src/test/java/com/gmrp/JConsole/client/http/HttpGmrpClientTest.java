@@ -5,6 +5,7 @@ package com.gmrp.JConsole.client.http;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gmrp.JConsole.core.InputUpdate;
+import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
 import org.junit.jupiter.api.Test;
 
@@ -40,7 +41,7 @@ class HttpGmrpClientTest {
 			    "co": [48.0, 2.0, 1000.0, 0.0, 0.0, 90.0],
 			    "ve": [120.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 			    "ti": 1700000000.0
-			  }]
+			  }, null]
 			}
 			""";
 
@@ -56,10 +57,11 @@ class HttpGmrpClientTest {
 		InputUpdate update = client.fetch(Map.of("requester", "test")).blockingGet();
 
 		assertTrue(client.supportsFetch());
-		List<?> users = assertInstanceOf(List.class, update.data().getPayload());
-		assertEquals(1, users.size());
-		User user = assertInstanceOf(User.class, users.getFirst());
-		assertEquals(42, user.id());
+		MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
+		List<User> users = snapshot.users();
+		assertEquals(1, snapshot.count());
+		User user = users.getFirst();
+		assertEquals("42", user.id());
 		assertEquals("TEST", user.callsign());
 		assertEquals("http://localhost/map", requestUri(httpClient).toString());
 		assertEquals("GET", capturedRequestMethod(httpClient));

@@ -4,6 +4,10 @@
 package com.gmrp.JConsole.model;
 
 public record Aircraft(
-		int id,
-		String name) {
+		Integer id,
+		String name,
+		Integer liveryIndex) {
+	public Aircraft(Integer id, String name) {
+		this(id, name, null);
+	}
 }

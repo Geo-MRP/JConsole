@@ -14,6 +14,9 @@ import com.gmrp.JConsole.model.Position;
 import com.gmrp.JConsole.model.Twist;
 import com.gmrp.JConsole.model.User;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.List;
 
@@ -30,24 +33,24 @@ public class HttpUserMapper {
 		GeoPose geoPose = mapGeoPose(dto.co());
 		Twist twist = mapTwist(dto.ve());
 
-		boolean isGrounded = dto.st() != null && Integer.valueOf(1).equals(dto.st().gr());
-		int airspeed = dto.st() != null && dto.st().as() != null ? dto.st().as() : 0;
+		Boolean isGrounded = dto.st() == null ? null : mapGrounded(dto.st().gr());
+		Integer airspeed = dto.st() == null ? null : dto.st().as();
 
-		String aircraftName = "";
+		String aircraftName = null;
+		Integer liveryIndex = null;
 		if (dto.st() != null && dto.st().lv() != null && dto.st().lv().ac_path() != null) {
 			aircraftName = dto.st().lv().ac_path();
 		}
+		if (dto.st() != null && dto.st().lv() != null) {
+			liveryIndex = dto.st().lv().idx();
+		}
 
-		// Map aircraft ID to Aircraft domain record
-		Aircraft aircraft = new Aircraft(dto.ac(), aircraftName);
+		Aircraft aircraft = new Aircraft(dto.ac(), aircraftName, liveryIndex);
 
-		// Convert epoch timestamp (in seconds) to Instant
-		Instant timestamp = Instant.ofEpochMilli((long) (dto.ti() * 1000));
-
-		int userId = parseUserId(dto.id());
+		Instant timestamp = mapTimestamp(dto.ti());
 
 		return new User(
-				userId,
+				dto.id(),
 				dto.acid(),
 				dto.cs(),
 				geoPose,
@@ -58,8 +61,32 @@ public class HttpUserMapper {
 				timestamp);
 	}
 
+	private static Instant mapTimestamp(BigDecimal epochSeconds) {
+		if (epochSeconds == null) {
+			return null;
+		}
+		try {
+			BigDecimal wholeSeconds = epochSeconds.setScale(0, RoundingMode.DOWN);
+			long seconds = wholeSeconds.longValueExact();
+			long nanoseconds = epochSeconds.subtract(wholeSeconds).movePointRight(9).longValue();
+			return Instant.ofEpochSecond(seconds, nanoseconds);
+		} catch (ArithmeticException | DateTimeException exception) {
+			return null;
+		}
+	}
+
+	private static Boolean mapGrounded(Integer value) {
+		if (Integer.valueOf(0).equals(value)) {
+			return false;
+		}
+		if (Integer.valueOf(1).equals(value)) {
+			return true;
+		}
+		return null;
+	}
+
 	private static GeoPose mapGeoPose(List<Double> co) {
-		if (co == null || co.size() < 6) {
+		if (!hasValidVector(co)) {
 			return null;
 		}
 		// co: [lat, lon, alt, roll, pitch, yaw]
@@ -70,7 +97,7 @@ public class HttpUserMapper {
 	}
 
 	private static Twist mapTwist(List<Double> ve) {
-		if (ve == null || ve.size() < 6) {
+		if (!hasValidVector(ve)) {
 			return null;
 		}
 		// ve: [linearX, linearY, linearZ, angularX, angularY, angularZ]
@@ -79,14 +106,16 @@ public class HttpUserMapper {
 		return new Twist(linearVelocity, angularVelocity);
 	}
 
-	private static int parseUserId(String rawId) {
-		if (rawId == null) {
-			return 0;
+	private static boolean hasValidVector(List<Double> values) {
+		if (values == null || values.size() < 6) {
+			return false;
 		}
-		try {
-			return Integer.parseInt(rawId);
-		} catch (NumberFormatException e) {
-			return rawId.hashCode();
+		for (int index = 0; index < 6; index++) {
+			Double value = values.get(index);
+			if (value == null || !Double.isFinite(value)) {
+				return false;
+			}
 		}
+		return true;
 	}
 }

@@ -9,6 +9,6 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record HttpMapUserState(
 		@JsonDeserialize(using = HttpMapGroundedDeserializer.class) Integer gr,
-		Integer as,
+		@JsonDeserialize(using = HttpMapNullableIntegerDeserializer.class) Integer as,
 		HttpMapUserStateLivery lv) {
 }

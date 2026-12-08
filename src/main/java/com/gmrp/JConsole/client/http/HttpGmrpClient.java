@@ -11,6 +11,7 @@ import com.gmrp.JConsole.client.http.dto.HttpMap;
 import com.gmrp.JConsole.client.http.mapper.HttpUserMapper;
 import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
+import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
 import io.reactivex.rxjava3.core.Single;
 
@@ -71,7 +72,7 @@ public class HttpGmrpClient implements Client {
 	public Single<InputUpdate> fetch(Map<String, String> callerMeta) {
 		Objects.requireNonNull(callerMeta);
 		return Single.defer(() -> Single.fromFuture(getUsers())
-				.map(users -> new InputUpdate(new DataEnvelope(users))));
+				.map(users -> new InputUpdate(new DataEnvelope(new MapSnapshot(users)))));
 	}
 
 	@Override

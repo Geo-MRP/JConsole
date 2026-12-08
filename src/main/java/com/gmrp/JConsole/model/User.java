@@ -6,14 +6,14 @@ package com.gmrp.JConsole.model;
 import java.time.Instant;
 
 public record User(
-		int id,
-		int accountId,
+		String id,
+		Integer accountId,
 		String callsign,
 
 		GeoPose geoPose,
-		boolean isGrounded,
+		Boolean isGrounded,
 		Twist twist,
-		int airspeed,
+		Integer airspeed,
 
 		Aircraft aircraft,
 

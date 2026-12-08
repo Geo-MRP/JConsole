@@ -86,6 +86,38 @@ class HttpMapUserStateTest {
 	}
 
 	@Test
+	void shouldPreserveOutOfRangeAirspeedAsUnknown() throws Exception {
+		HttpMapUserState state = objectMapper.readValue("{\"gr\":0,\"as\":8024386379}", HttpMapUserState.class);
+
+		assertNull(state.as());
+	}
+
+	@Test
+	void shouldPreserveStringIdsAndTreatInvalidOptionalNumbersAsUnknown() throws Exception {
+		String json = """
+				{"userCount":1,"futureField":true,"users":[{
+				  "id":"player-with-text-id",
+				  "acid":null,
+				  "ac":"",
+				  "cs":"TEST",
+				  "st":{"gr":null,"as":8024386379,"futureState":1},
+				  "ti":null,
+				  "co":[],
+				  "ve":[]
+				}]}
+				""";
+
+		HttpMap map = objectMapper.readValue(json, HttpMap.class);
+
+		assertEquals("player-with-text-id", map.users().getFirst().id());
+		assertNull(map.users().getFirst().acid());
+		assertNull(map.users().getFirst().ac());
+		assertNull(map.users().getFirst().st().gr());
+		assertNull(map.users().getFirst().st().as());
+		assertNull(map.users().getFirst().ti());
+	}
+
+	@Test
 	void shouldDeserializeFullMapResponse() throws Exception {
 		String json = """
 				{
@@ -127,7 +159,6 @@ class HttpMapUserStateTest {
 
 		HttpMap response = objectMapper.readValue(json, HttpMap.class);
 		assertNotNull(response);
-		assertEquals(3, response.userCount());
 		assertEquals(3, response.users().size());
 		assertEquals(3, response.users().get(0).st().lv().idx());
 		assertNull(response.users().get(1).st().lv());

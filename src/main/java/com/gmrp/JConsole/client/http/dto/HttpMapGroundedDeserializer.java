@@ -9,8 +9,12 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 
 import java.io.IOException;
+import java.math.BigInteger;
 
 public class HttpMapGroundedDeserializer extends JsonDeserializer<Integer> {
+	private static final BigInteger MIN_VALUE = BigInteger.valueOf(Integer.MIN_VALUE);
+	private static final BigInteger MAX_VALUE = BigInteger.valueOf(Integer.MAX_VALUE);
+
 	@Override
 	public Integer deserialize(JsonParser parser, DeserializationContext context) throws IOException {
 		JsonToken token = parser.currentToken();
@@ -21,25 +25,35 @@ public class HttpMapGroundedDeserializer extends JsonDeserializer<Integer> {
 			return 0;
 		}
 		if (token == JsonToken.VALUE_NUMBER_INT) {
-			return parser.getIntValue();
+			return toInteger(parser.getBigIntegerValue());
 		}
 		if (token == JsonToken.VALUE_STRING) {
 			String value = parser.getText().trim();
 			if (value.equalsIgnoreCase("true")) {
 				return 1;
 			}
-			if (value.equalsIgnoreCase("false") || value.isEmpty()) {
+			if (value.equalsIgnoreCase("false")) {
 				return 0;
 			}
+			if (value.isEmpty()) {
+				return null;
+			}
 			try {
-				return Integer.valueOf(value);
+				return toInteger(new BigInteger(value));
 			} catch (NumberFormatException exception) {
-				return (Integer) context.handleWeirdStringValue(Integer.class, value, "Expected a boolean or integer");
+				return null;
 			}
 		}
 		if (token == JsonToken.VALUE_NULL) {
-			return 0;
+			return null;
 		}
-		return (Integer) context.handleUnexpectedToken(Integer.class, parser);
+		return null;
+	}
+
+	private static Integer toInteger(BigInteger value) {
+		if (value.compareTo(MIN_VALUE) < 0 || value.compareTo(MAX_VALUE) > 0) {
+			return null;
+		}
+		return value.intValue();
 	}
 }

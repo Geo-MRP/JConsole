@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 
 public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMapUserStateLivery> {
 
@@ -28,7 +30,7 @@ public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMap
 				return new HttpMapUserStateLivery(text.trim(), null);
 			}
 		} else if (token == JsonToken.VALUE_NUMBER_INT) {
-			return new HttpMapUserStateLivery(null, p.getIntValue());
+			return new HttpMapUserStateLivery(null, toInteger(p.getBigIntegerValue()));
 		} else if (token == JsonToken.START_OBJECT) {
 			JsonNode node = p.getCodec().readTree(p);
 			String acPath = null;
@@ -40,20 +42,28 @@ public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMap
 
 			Integer idx = null;
 			if (node.hasNonNull("idx")) {
-				JsonNode idxNode = node.get("idx");
-				if (idxNode.isInt() || idxNode.isNumber()) {
-					idx = idxNode.asInt();
-				} else if (idxNode.isTextual()) {
-					try {
-						idx = Integer.parseInt(idxNode.asText().trim());
-					} catch (NumberFormatException ignored) {
-					}
-				}
+				idx = parseInteger(node.get("idx"));
 			}
 			return new HttpMapUserStateLivery(acPath, idx);
 		} else if (token == JsonToken.VALUE_NULL) {
 			return null;
 		}
 		return null;
+	}
+
+	private static Integer parseInteger(JsonNode node) {
+		try {
+			return toInteger(new BigDecimal(node.asText()).toBigIntegerExact());
+		} catch (NumberFormatException | ArithmeticException exception) {
+			return null;
+		}
+	}
+
+	private static Integer toInteger(BigInteger value) {
+		try {
+			return value.intValueExact();
+		} catch (ArithmeticException exception) {
+			return null;
+		}
 	}
 }
