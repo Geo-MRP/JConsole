@@ -3,10 +3,12 @@
  */
 package com.gmrp.JConsole.client.http;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gmrp.JConsole.client.Client;
 import com.gmrp.JConsole.client.ClientConfig;
 
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.time.Duration;
 
 public class HttpGmrpClientConfig implements ClientConfig {
@@ -14,6 +16,12 @@ public class HttpGmrpClientConfig implements ClientConfig {
 
 	private URI mapEndpoint;
 	private Duration timeout = DEFAULT_TIMEOUT;
+	private URI chatEndpoint;
+	private String chatOrigin;
+	private String sessionId;
+	private int accountId;
+	private Duration chatTimeout = DEFAULT_TIMEOUT;
+	private Duration chatPollInterval = Duration.ofMillis(500);
 
 	@Override
 	public String getType() {
@@ -29,14 +37,47 @@ public class HttpGmrpClientConfig implements ClientConfig {
 
 		mapEndpoint = URI.create(endpoint);
 		timeout = Duration.parse(System.getenv().getOrDefault("CLIENT_HTTP_TIMEOUT", DEFAULT_TIMEOUT.toString()));
+		chatEndpoint = requiredUri("CLIENT_HTTP_CHAT_ENDPOINT");
+		chatOrigin = required("CLIENT_HTTP_CHAT_ORIGIN");
+		sessionId = required("CLIENT_HTTP_CHAT_SESSION_ID");
+		accountId = Integer.parseInt(required("CLIENT_HTTP_CHAT_ACCOUNT_ID"));
+		chatTimeout = optionalDuration("CLIENT_HTTP_CHAT_TIMEOUT", DEFAULT_TIMEOUT);
+		chatPollInterval = optionalDuration("CLIENT_HTTP_CHAT_POLL_INTERVAL", Duration.ofMillis(500));
 		return this;
 	}
 
 	@Override
 	public Client createClient() {
+		HttpChatClient chatClient = new HttpChatClient(
+				chatEndpoint,
+				chatOrigin,
+				sessionId,
+				accountId,
+				chatTimeout,
+				chatPollInterval,
+				HttpClient.newHttpClient(),
+				new ObjectMapper());
 		return new HttpGmrpClientBuilder()
 				.withTimeout(timeout)
 				.withMapEndpoint(mapEndpoint)
+				.withChatClient(chatClient)
 				.build();
+	}
+
+	private static URI requiredUri(String key) {
+		return URI.create(required(key));
+	}
+
+	private static String required(String key) {
+		String value = System.getenv(key);
+		if (value == null || value.isBlank()) {
+			throw new IllegalArgumentException(key + " environment variable is not set");
+		}
+		return value;
+	}
+
+	private static Duration optionalDuration(String key, Duration defaultValue) {
+		String value = System.getenv(key);
+		return value == null || value.isBlank() ? defaultValue : Duration.parse(value);
 	}
 }

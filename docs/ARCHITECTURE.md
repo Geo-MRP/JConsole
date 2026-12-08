@@ -63,11 +63,23 @@ the `Wrapper` duration constructor or `WrapperBuilder.withCacheTtl`.
 ## HTTP adapters and domain API
 
 The HTTP input adapter is `com.gmrp.JConsole.client.http.HttpGmrpClient`. It
-performs a GET against the URI supplied in `CLIENT_HTTP_MAP_ENDPOINT`; the URI
-is configuration, not a source-code constant. `CLIENT_HTTP_TIMEOUT` is an
-optional ISO-8601 duration and defaults to ten seconds. The client converts the
-wire DTOs into domain `User` records and wraps them in a `MapSnapshot`. Unknown
-wire fields are ignored. String user IDs remain strings; absent or invalid
+fetches map data from the URI supplied in `CLIENT_HTTP_MAP_ENDPOINT` and
+continuously polls receive-only chat using the URI in
+`CLIENT_HTTP_CHAT_ENDPOINT`. Chat also requires `CLIENT_HTTP_CHAT_ORIGIN`,
+`CLIENT_HTTP_CHAT_SESSION_ID`, and numeric `CLIENT_HTTP_CHAT_ACCOUNT_ID`. Both
+endpoint values and the other chat settings come from environment variables;
+no remote endpoint is embedded in the source. `CLIENT_HTTP_TIMEOUT` and
+`CLIENT_HTTP_CHAT_TIMEOUT` are optional ISO-8601 durations and default to ten seconds.
+`CLIENT_HTTP_CHAT_POLL_INTERVAL` is an optional ISO-8601 duration that defaults
+to 500 milliseconds. The client combines map users and the latest chat batch in
+each `MapSnapshot`; chat polling does not replace map state. Chat message wire
+fields are preserved as JSON because the remote message schema is not yet stable
+in this project. Polling retries transient failures and serializes overlapping
+requests to protect cursor state. The wrapper continues to use `CLIENT=HTTP`;
+there is no separate chat client mode.
+
+The map client converts its wire DTOs into domain `User` records. Unknown map
+fields are ignored. String user IDs remain strings; absent or invalid
 account/aircraft IDs, grounded state, airspeed, and timestamps remain `null`
 rather than being changed to plausible-looking zero values. Coordinates and
 velocities are represented by `GeoPose` and `Twist`; timestamps are represented
@@ -90,6 +102,7 @@ output is the JConsole domain API. A successful response has this shape:
 {
   "data": {
     "count": 1,
+    "chat": { "lastMessageId": 18, "messages": [] },
     "users": [
       {
         "id": "player-id",
