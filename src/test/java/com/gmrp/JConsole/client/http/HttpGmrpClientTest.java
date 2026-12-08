@@ -4,9 +4,13 @@
 package com.gmrp.JConsole.client.http;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
+import com.gmrp.JConsole.model.ChatSnapshot;
 import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
+import io.reactivex.rxjava3.core.Flowable;
+import io.reactivex.rxjava3.core.Single;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -17,13 +21,16 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.isA;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,7 +59,8 @@ class HttpGmrpClientTest {
 		when(httpClient.sendAsync(isA(HttpRequest.class),
 				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
 				.thenReturn(CompletableFuture.completedFuture(response));
-		HttpGmrpClient client = new HttpGmrpClient(MAP_URI, Duration.ofSeconds(5), httpClient, new ObjectMapper());
+		HttpGmrpClient client = new HttpGmrpClient(
+				MAP_URI, Duration.ofSeconds(5), httpClient, new ObjectMapper(), mockChatClient());
 
 		InputUpdate update = client.fetch(Map.of("requester", "test")).blockingGet();
 
@@ -68,13 +76,91 @@ class HttpGmrpClientTest {
 	}
 
 	@Test
+	void fetchCombinesMapUsersAndChatMessagesInOneSnapshot() {
+		HttpClient httpClient = mock(HttpClient.class);
+		HttpResponse<String> mapResponse = response(200, MAP_RESPONSE);
+		HttpResponse<String> chatResponse = response(200, """
+				{"myId":"client-7","lastMsgId":18,"serverTime":1700000000000,
+				"chatMessages":[{"message":"hello"}]}
+				""");
+		when(httpClient.sendAsync(isA(HttpRequest.class),
+				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+				.thenReturn(CompletableFuture.completedFuture(mapResponse),
+						CompletableFuture.completedFuture(chatResponse));
+		ObjectMapper mapper = new ObjectMapper();
+		HttpChatClient chatClient = new HttpChatClient(
+				URI.create("http://localhost/chat"),
+				"test-origin",
+				"session-token",
+				466740,
+				Duration.ofSeconds(5),
+				Duration.ofMillis(500),
+				httpClient,
+				mapper);
+		HttpGmrpClient client = new HttpGmrpClient(MAP_URI, Duration.ofSeconds(5), httpClient, mapper, chatClient);
+
+		try {
+			InputUpdate update = client.fetch(Map.of()).blockingGet();
+			MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
+
+			assertEquals(1, snapshot.count());
+			assertEquals("42", snapshot.users().getFirst().id());
+			assertEquals(18, snapshot.chat().lastMessageId());
+			assertEquals("hello", snapshot.chat().messages().getFirst().payload().path("message").asText());
+			assertTrue(client.hasActiveUpdateStream());
+			assertEquals(List.of("GET", "POST"), capturedRequestMethods(httpClient));
+		} finally {
+			client.close();
+		}
+	}
+
+	@Test
+	void updateStreamPollsChatAndKeepsTheCombinedMapSnapshot() {
+		HttpClient httpClient = mock(HttpClient.class);
+		HttpResponse<String> mapResponse = response(200, MAP_RESPONSE);
+		HttpResponse<String> chatResponse = response(200, """
+				{"myId":"client-7","lastMsgId":18,"serverTime":1700000000000,
+				"chatMessages":[{"message":"live"}]}
+				""");
+		when(httpClient.sendAsync(isA(HttpRequest.class),
+				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+				.thenReturn(CompletableFuture.completedFuture(mapResponse),
+						CompletableFuture.completedFuture(chatResponse));
+		ObjectMapper mapper = new ObjectMapper();
+		HttpChatClient chatClient = new HttpChatClient(
+				URI.create("http://localhost/chat"),
+				"test-origin",
+				"session-token",
+				466740,
+				Duration.ofSeconds(5),
+				Duration.ofMillis(500),
+				httpClient,
+				mapper);
+		HttpGmrpClient client = new HttpGmrpClient(MAP_URI, Duration.ofSeconds(5), httpClient, mapper, chatClient);
+
+		try {
+			InputUpdate update = client.updates().firstOrError().timeout(3, TimeUnit.SECONDS).blockingGet();
+			MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
+
+			assertEquals(1, snapshot.count());
+			assertEquals("42", snapshot.users().getFirst().id());
+			assertEquals(18, snapshot.chat().lastMessageId());
+			assertEquals("live", snapshot.chat().messages().getFirst().payload().path("message").asText());
+			assertEquals(List.of("GET", "POST"), capturedRequestMethods(httpClient));
+		} finally {
+			client.close();
+		}
+	}
+
+	@Test
 	void fetchFailsWhenEndpointReturnsNonSuccessStatus() {
 		HttpClient httpClient = mock(HttpClient.class);
 		HttpResponse<String> response = response(503, "unavailable");
 		when(httpClient.sendAsync(isA(HttpRequest.class),
 				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
 				.thenReturn(CompletableFuture.completedFuture(response));
-		HttpGmrpClient client = new HttpGmrpClient(MAP_URI, Duration.ofSeconds(5), httpClient, new ObjectMapper());
+		HttpGmrpClient client = new HttpGmrpClient(
+				MAP_URI, Duration.ofSeconds(5), httpClient, new ObjectMapper(), mockChatClient());
 
 		RuntimeException error = assertThrows(RuntimeException.class, () -> client.fetch(Map.of()).blockingGet());
 
@@ -88,7 +174,8 @@ class HttpGmrpClientTest {
 		when(httpClient.sendAsync(isA(HttpRequest.class),
 				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
 				.thenReturn(CompletableFuture.completedFuture(response));
-		HttpGmrpClient client = new HttpGmrpClient(MAP_URI, Duration.ofSeconds(5), httpClient, new ObjectMapper());
+		HttpGmrpClient client = new HttpGmrpClient(
+				MAP_URI, Duration.ofSeconds(5), httpClient, new ObjectMapper(), mockChatClient());
 
 		RuntimeException error = assertThrows(RuntimeException.class, () -> client.fetch(Map.of()).blockingGet());
 
@@ -111,10 +198,25 @@ class HttpGmrpClientTest {
 		return capturedRequest(httpClient).method();
 	}
 
+	private static List<String> capturedRequestMethods(HttpClient httpClient) {
+		org.mockito.ArgumentCaptor<HttpRequest> request = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+		verify(httpClient, times(2)).sendAsync(request.capture(),
+				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+		return request.getAllValues().stream().map(HttpRequest::method).toList();
+	}
+
 	private static HttpRequest capturedRequest(HttpClient httpClient) {
 		org.mockito.ArgumentCaptor<HttpRequest> request = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
 		verify(httpClient).sendAsync(request.capture(),
 				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
 		return request.getValue();
+	}
+
+	private static HttpChatClient mockChatClient() {
+		HttpChatClient chatClient = mock(HttpChatClient.class);
+		when(chatClient.fetch(anyMap())).thenReturn(
+				Single.just(new InputUpdate(new DataEnvelope(ChatSnapshot.empty()))));
+		when(chatClient.updates()).thenReturn(Flowable.empty());
+		return chatClient;
 	}
 }
