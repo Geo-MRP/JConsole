@@ -59,3 +59,81 @@ an `onError` failure is logged directly to prevent recursive error handling.
 
 The default cache time-to-live is 30 seconds. Configure another value through
 the `Wrapper` duration constructor or `WrapperBuilder.withCacheTtl`.
+
+## HTTP adapters and domain API
+
+The HTTP input adapter is `com.gmrp.JConsole.client.http.HttpGmrpClient`. It
+performs a GET against the URI supplied in `CLIENT_HTTP_MAP_ENDPOINT`; the URI
+is configuration, not a source-code constant. `CLIENT_HTTP_TIMEOUT` is an
+optional ISO-8601 duration and defaults to ten seconds. The client converts the
+wire DTOs into domain `User` records and wraps them in a `MapSnapshot`. Unknown
+wire fields are ignored. String user IDs remain strings; absent or invalid
+account/aircraft IDs, grounded state, airspeed, and timestamps remain `null`
+rather than being changed to plausible-looking zero values. Coordinates and
+velocities are represented by `GeoPose` and `Twist`; timestamps are represented
+as `Instant` with nanosecond precision. Aircraft livery name and index are
+retained when available. Invalid map entries are omitted, and the domain map
+count is the number of valid users in the snapshot. The source `co` vector is
+interpreted in `[latitude, longitude, altitude, roll, pitch, yaw]` order, and
+`ve` in `[linearX, linearY, linearZ, angularX, angularY, angularZ]` order.
+Altitude, velocity components, and airspeed are passed through as numeric
+source values without unit conversion; their exact units are not yet asserted
+by the domain API.
+
+The HTTP output adapter is `com.gmrp.JConsole.service.http.HttpGmrpService`.
+It is a pull service: each `GET` request invokes the wrapper's metadata-aware
+`getData` handler, so the response reflects the current core snapshot after
+ingest and request plugins. It does not expose the original GeoFS JSON; the
+output is the JConsole domain API. A successful response has this shape:
+
+```json
+{
+  "data": {
+    "count": 1,
+    "users": [
+      {
+        "id": "player-id",
+        "accountId": null,
+        "callsign": "EXAMPLE",
+        "geoPose": null,
+        "isGrounded": null,
+        "twist": null,
+        "airspeed": null,
+        "aircraft": { "id": null, "name": null, "liveryIndex": null },
+        "timestamp": null
+      }
+    ]
+  },
+  "meta": {
+    "apiVersion": 1,
+    "attributes": {},
+    "snapshotTimestamp": "2026-01-02T03:04:05Z",
+    "sequenceId": 1
+  }
+}
+```
+
+`data.count` counts valid domain users. `meta.snapshotTimestamp` and
+`meta.sequenceId` identify the core snapshot; `meta.attributes` carries
+protocol-neutral plugin attributes. The API version is explicitly included so
+the response contract can evolve deliberately.
+
+The service is discovered through
+`META-INF/services/com.gmrp.JConsole.service.ServiceConfig`; `SERVICE=HTTP` is
+the default service. It listens on `127.0.0.1:8080/map` by default. Override
+the bind host, port, or path with `SERVICE_HTTP_HOST`, `SERVICE_HTTP_PORT`, or
+`SERVICE_HTTP_PATH`. Non-loopback binds require `SERVICE_HTTP_BEARER_TOKEN`,
+sent by callers as an `Authorization: Bearer ...` header. The server uses a
+bounded worker pool for backpressure and limits each remote address to 120
+requests per minute. Do not expose it on an untrusted network without an
+appropriate TLS-terminating proxy and a securely managed token.
+
+The output endpoint supports GET only. It returns `404` for unmatched paths,
+`405` for other methods, `401` for missing/incorrect bearer credentials, `429`
+when a remote address exceeds its request limit, and `503` when the core cannot
+provide current data. A response serialization failure returns `500`. Error
+bodies contain stable `code` and `error` fields; internal exception details are
+logged but not returned to callers. The
+`HttpGmrpServiceTest` exercises the HTTP contract through the wrapper as well as
+error handling and authentication; client DTO and mapper tests cover the input
+boundary.

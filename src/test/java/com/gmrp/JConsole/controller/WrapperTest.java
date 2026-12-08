@@ -8,6 +8,7 @@ import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.core.WrapperPlugin;
 import com.gmrp.JConsole.service.Service;
+import com.gmrp.JConsole.wrapper.Wrapper;
 import io.reactivex.rxjava3.core.Flowable;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.processors.PublishProcessor;

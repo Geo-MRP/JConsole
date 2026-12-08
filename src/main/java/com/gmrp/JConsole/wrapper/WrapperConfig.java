@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.gmrp.JConsole.controller;
+package com.gmrp.JConsole.wrapper;
 
 import com.gmrp.JConsole.client.Client;
 import com.gmrp.JConsole.client.ClientConfig;
@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 public class WrapperConfig {
 	private static final String DEFAULT_CLIENT = "HTTP";
-	private static final String DEFAULT_SERVICE = "";
+	private static final String DEFAULT_SERVICE = "HTTP";
 
 	private ClientConfig clientConfig;
 	private ServiceConfig serviceConfig;
