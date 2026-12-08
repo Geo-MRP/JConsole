@@ -15,5 +15,6 @@ public class Main {
 	static void main(String[] args) {
 		WrapperConfig wrapperConfig = new WrapperConfig().fromEnv();
 		Wrapper wrapper = WrapperFactory.create(wrapperConfig);
+		wrapper.start();
 	}
 }
