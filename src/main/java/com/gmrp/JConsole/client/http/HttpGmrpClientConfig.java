@@ -10,13 +10,10 @@ import java.net.URI;
 import java.time.Duration;
 
 public class HttpGmrpClientConfig implements ClientConfig {
-	private final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
+	private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
 	private URI mapEndpoint;
-	private URI chatEndpoint;
-	private int chatAuthUserId;
-	private String chatAuthSessionId;
-	private Duration timeout;
+	private Duration timeout = DEFAULT_TIMEOUT;
 
 	@Override
 	public String getType() {
@@ -25,22 +22,12 @@ public class HttpGmrpClientConfig implements ClientConfig {
 
 	@Override
 	public HttpGmrpClientConfig fromEnv() {
-		if (!System.getenv().containsKey("CLIENT_HTTP_MAP_ENDPOINT"))
+		String endpoint = System.getenv("CLIENT_HTTP_MAP_ENDPOINT");
+		if (endpoint == null || endpoint.isBlank()) {
 			throw new IllegalArgumentException("CLIENT_HTTP_MAP_ENDPOINT environment variable is not set");
+		}
 
-		if (!System.getenv().containsKey("CLIENT_HTTP_CHAT_ENDPOINT"))
-			throw new IllegalArgumentException("CLIENT_HTTP_CHAT_ENDPOINT environment variable is not set");
-
-		if (!System.getenv().containsKey("CLIENT_HTTP_CHAT_AUTH_USER_ID"))
-			throw new IllegalArgumentException("CLIENT_HTTP_CHAT_AUTH_USER_ID environment variable is not set");
-
-		if (!System.getenv().containsKey("CLIENT_HTTP_CHAT_AUTH_SESSION_ID"))
-			throw new IllegalArgumentException("CLIENT_HTTP_CHAT_AUTH_SESSION_ID environment variable is not set");
-
-		mapEndpoint = URI.create(System.getenv("CLIENT_HTTP_MAP_ENDPOINT"));
-		chatEndpoint = URI.create(System.getenv("CLIENT_HTTP_CHAT_ENDPOINT"));
-		chatAuthSessionId = System.getenv("CLIENT_HTTP_CHAT_AUTH_SESSION_ID");
-		chatAuthUserId = Integer.parseInt(System.getenv("CLIENT_HTTP_CHAT_AUTH_USER_ID"));
+		mapEndpoint = URI.create(endpoint);
 		timeout = Duration.parse(System.getenv().getOrDefault("CLIENT_HTTP_TIMEOUT", DEFAULT_TIMEOUT.toString()));
 		return this;
 	}
@@ -50,9 +37,6 @@ public class HttpGmrpClientConfig implements ClientConfig {
 		return new HttpGmrpClientBuilder()
 				.withTimeout(timeout)
 				.withMapEndpoint(mapEndpoint)
-				.withChatEndpoint(chatEndpoint)
-				.withChatAuthUserId(chatAuthUserId)
-				.withChatAuthSessionId(chatAuthSessionId)
 				.build();
 	}
 }

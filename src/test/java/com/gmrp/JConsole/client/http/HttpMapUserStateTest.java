@@ -77,6 +77,15 @@ class HttpMapUserStateTest {
 	}
 
 	@Test
+	void shouldDeserializeBooleanGroundedFlag() throws Exception {
+		HttpMapUserState grounded = objectMapper.readValue("{\"gr\":true,\"as\":120}", HttpMapUserState.class);
+		HttpMapUserState airborne = objectMapper.readValue("{\"gr\":false,\"as\":120}", HttpMapUserState.class);
+
+		assertEquals(1, grounded.gr());
+		assertEquals(0, airborne.gr());
+	}
+
+	@Test
 	void shouldDeserializeFullMapResponse() throws Exception {
 		String json = """
 				{

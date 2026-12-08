@@ -9,7 +9,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gmrp.JConsole.client.Client;
 import com.gmrp.JConsole.client.http.dto.HttpMap;
 import com.gmrp.JConsole.client.http.mapper.HttpUserMapper;
+import com.gmrp.JConsole.core.DataEnvelope;
+import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.model.User;
+import io.reactivex.rxjava3.core.Single;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -17,49 +20,62 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 public class HttpGmrpClient implements Client {
 	private final URI mapUri;
-	private final URI chatUri;
-	private final String chatAuthSessionId;
-	private final int chatAuthUserId;
 	private final Duration timeout;
+	private final HttpClient client;
+	private final ObjectMapper mapper;
 
-	private static HttpClient CLIENT = null;
-	private static ObjectMapper MAPPER = null;
-
-	public HttpGmrpClient(URI mapUri, URI chatUri, int chatAuthUserId, String chatAuthSessionId, Duration timeout, HttpClient client, ObjectMapper mapper) {
-		this.mapUri = mapUri;
-		this.chatUri = chatUri;
-		this.timeout = timeout;
-		this.chatAuthUserId = chatAuthUserId;
-		this.chatAuthSessionId = chatAuthSessionId;
-		CLIENT = client;
-		MAPPER = mapper;
+	public HttpGmrpClient(URI mapUri, Duration timeout, HttpClient client, ObjectMapper mapper) {
+		this.mapUri = Objects.requireNonNull(mapUri);
+		this.timeout = Objects.requireNonNull(timeout);
+		this.client = Objects.requireNonNull(client);
+		this.mapper = Objects.requireNonNull(mapper);
 	}
 
 	public CompletableFuture<List<User>> getUsers() {
 		HttpRequest httpRequest = HttpRequest.newBuilder()
 				.uri(mapUri)
+				.timeout(timeout)
+				.header("Accept", "application/json")
 				.GET()
 				.build();
 
-		return CLIENT.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofString())
-				.thenApply(HttpResponse::body)
-				.thenApply(jsonBody -> {
+		return client.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofString())
+				.thenApply(response -> {
+					if (response.statusCode() < 200 || response.statusCode() >= 300) {
+						throw new CompletionException(new IllegalStateException(
+								"Map endpoint returned HTTP status " + response.statusCode()));
+					}
 					try {
-						HttpMap httpMap = MAPPER.readValue(jsonBody, HttpMap.class);
-						if (httpMap.users() == null) {
+						HttpMap httpMap = mapper.readValue(response.body(), HttpMap.class);
+						if (httpMap == null || httpMap.users() == null) {
 							return List.<User>of();
 						}
 						return httpMap.users().stream()
+								.filter(Objects::nonNull)
 								.map(HttpUserMapper::toDomain)
 								.toList();
 					} catch (JsonProcessingException e) {
-						throw new RuntimeException("Failed to parse JSON response", e);
+						throw new CompletionException(new IllegalStateException("Failed to parse map response", e));
 					}
 				});
 	}
 
+	@Override
+	public Single<InputUpdate> fetch(Map<String, String> callerMeta) {
+		Objects.requireNonNull(callerMeta);
+		return Single.defer(() -> Single.fromFuture(getUsers())
+				.map(users -> new InputUpdate(new DataEnvelope(users))));
+	}
+
+	@Override
+	public boolean supportsFetch() {
+		return true;
+	}
 }

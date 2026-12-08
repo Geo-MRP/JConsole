@@ -3,8 +3,12 @@
  */
 package com.gmrp.JConsole.client.http.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record HttpMapUserState(
-		int gr,
-		int as,
+		@JsonDeserialize(using = HttpMapGroundedDeserializer.class) Integer gr,
+		Integer as,
 		HttpMapUserStateLivery lv) {
 }

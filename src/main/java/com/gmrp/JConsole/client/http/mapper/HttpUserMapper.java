@@ -30,8 +30,8 @@ public class HttpUserMapper {
 		GeoPose geoPose = mapGeoPose(dto.co());
 		Twist twist = mapTwist(dto.ve());
 
-		boolean isGrounded = dto.st() != null && dto.st().gr() == 1;
-		int airspeed = dto.st() != null ? dto.st().as() : 0;
+		boolean isGrounded = dto.st() != null && Integer.valueOf(1).equals(dto.st().gr());
+		int airspeed = dto.st() != null && dto.st().as() != null ? dto.st().as() : 0;
 
 		String aircraftName = "";
 		if (dto.st() != null && dto.st().lv() != null && dto.st().lv().ac_path() != null) {

@@ -9,42 +9,31 @@ import com.gmrp.JConsole.client.ClientBuilder;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.Objects;
 
 public class HttpGmrpClientBuilder extends ClientBuilder {
+	private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
+
 	private URI mapUri;
-	private URI chatUri;
-
-	private int chatAuthUserId;
-	private String chatAuthSessionId;
-
-	private Duration timeout;
+	private Duration timeout = DEFAULT_TIMEOUT;
 
 	public HttpGmrpClientBuilder withMapEndpoint(URI uri) {
-		this.mapUri = uri;
-		return this;
-	}
-
-	public HttpGmrpClientBuilder withChatEndpoint(URI uri) {
-		this.chatUri = uri;
-		return this;
-	}
-
-	public HttpGmrpClientBuilder withChatAuthUserId(int chatAuthUserId) {
-		this.chatAuthUserId = chatAuthUserId;
-		return this;
-	}
-
-	public HttpGmrpClientBuilder withChatAuthSessionId(String chatAuthSessionId) {
-		this.chatAuthSessionId = chatAuthSessionId;
+		this.mapUri = Objects.requireNonNull(uri);
 		return this;
 	}
 
 	public HttpGmrpClientBuilder withTimeout(Duration timeout) {
-		this.timeout = timeout;
+		this.timeout = Objects.requireNonNull(timeout);
+		if (timeout.isNegative() || timeout.isZero()) {
+			throw new IllegalArgumentException("Timeout must be positive");
+		}
 		return this;
 	}
 
 	public HttpGmrpClient build() {
-		return new HttpGmrpClient(mapUri, chatUri, chatAuthUserId, chatAuthSessionId, timeout, HttpClient.newHttpClient(), new ObjectMapper());
+		if (mapUri == null) {
+			throw new IllegalStateException("Map endpoint must be configured");
+		}
+		return new HttpGmrpClient(mapUri, timeout, HttpClient.newHttpClient(), new ObjectMapper());
 	}
 }
