@@ -9,6 +9,8 @@ import com.gmrp.JConsole.client.Client;
 import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.model.Aircraft;
+import com.gmrp.JConsole.model.ChatMessage;
+import com.gmrp.JConsole.model.ChatSnapshot;
 import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
 import com.gmrp.JConsole.wrapper.Wrapper;
@@ -59,6 +61,26 @@ class HttpGmrpServiceTest {
 			assertEquals(23, body.path("meta").path("sequenceId").asLong());
 			assertEquals("http", receivedMetadata.get().get("transport"));
 			assertEquals("GET", receivedMetadata.get().get("method"));
+		} finally {
+			service.close();
+		}
+	}
+
+	@Test
+	void getSerializesChatSnapshotsWithoutChatSpecificServiceChanges() throws Exception {
+		HttpGmrpService service = new HttpGmrpService("127.0.0.1", 0, "/chat");
+		ChatSnapshot chat = new ChatSnapshot(
+				List.of(new ChatMessage(MAPPER.readTree("{\"message\":\"hello\"}"))), 18);
+		service.connect(Flowable.empty(), Map.of(), metadata -> new DataEnvelope(chat));
+
+		try {
+			HttpResponse<String> response = request(service, "GET", "/chat");
+
+			assertEquals(200, response.statusCode());
+			JsonNode body = MAPPER.readTree(response.body());
+			assertEquals(18, body.path("data").path("lastMessageId").asLong());
+			assertEquals("hello", body.path("data").path("messages").get(0)
+					.path("payload").path("message").asText());
 		} finally {
 			service.close();
 		}
@@ -162,10 +184,12 @@ class HttpGmrpServiceTest {
 	void getFetchesAndReturnsTheWrappersDomainSnapshot() throws Exception {
 		Instant timestamp = Instant.parse("2026-01-02T03:04:05Z");
 		User user = new User("player-17", null, "TEST", null, null, null, null, new Aircraft(null, ""), timestamp);
+		ChatSnapshot chat = new ChatSnapshot(
+				List.of(new ChatMessage(MAPPER.readTree("{\"message\":\"live\"}"))), 24);
 		Client client = new Client() {
 			@Override
 			public Single<InputUpdate> fetch(Map<String, String> callerMeta) {
-				return Single.just(new InputUpdate(new DataEnvelope(new MapSnapshot(List.of(user)))));
+				return Single.just(new InputUpdate(new DataEnvelope(new MapSnapshot(List.of(user), chat))));
 			}
 
 			@Override
@@ -183,6 +207,9 @@ class HttpGmrpServiceTest {
 			assertEquals(200, response.statusCode());
 			JsonNode api = MAPPER.readTree(response.body());
 			assertEquals(1, api.path("data").path("count").asInt());
+			assertEquals(24, api.path("data").path("chat").path("lastMessageId").asLong());
+			assertEquals("live", api.path("data").path("chat").path("messages").get(0)
+					.path("payload").path("message").asText());
 			assertEquals("player-17", api.path("data").path("users").get(0).path("id").asText());
 			assertTrue(api.path("data").path("users").get(0).has("isGrounded"));
 			assertTrue(api.path("data").path("users").get(0).path("airspeed").isNull());

@@ -16,6 +16,7 @@ public class HttpGmrpClientBuilder extends ClientBuilder {
 
 	private URI mapUri;
 	private Duration timeout = DEFAULT_TIMEOUT;
+	private HttpChatClient chatClient;
 
 	public HttpGmrpClientBuilder withMapEndpoint(URI uri) {
 		this.mapUri = Objects.requireNonNull(uri);
@@ -30,10 +31,18 @@ public class HttpGmrpClientBuilder extends ClientBuilder {
 		return this;
 	}
 
+	public HttpGmrpClientBuilder withChatClient(HttpChatClient chatClient) {
+		this.chatClient = Objects.requireNonNull(chatClient);
+		return this;
+	}
+
 	public HttpGmrpClient build() {
 		if (mapUri == null) {
 			throw new IllegalStateException("Map endpoint must be configured");
 		}
-		return new HttpGmrpClient(mapUri, timeout, HttpClient.newHttpClient(), new ObjectMapper());
+		if (chatClient == null) {
+			throw new IllegalStateException("Chat client must be configured");
+		}
+		return new HttpGmrpClient(mapUri, timeout, HttpClient.newHttpClient(), new ObjectMapper(), chatClient);
 	}
 }
