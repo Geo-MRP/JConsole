@@ -42,7 +42,8 @@ class HttpChatClientTest {
 			String response = requestIndex == 0
 					? """
 							{"myId":"client-7","lastMsgId":18,"serverTime":1700000000000,
-							"chatMessages":[{"message":"hello","futureField":true}]}
+							"chatMessages":[{"msg":"hello%20world%2B1","cs":"EAGLE1","uid":"client-7",
+							"acid":4,"rs":"geofs-chat-message","futureField":true}]}
 							"""
 					: """
 							{"myId":"client-7","lastMsgId":19,"serverTime":1700000000500,
@@ -59,8 +60,13 @@ class HttpChatClientTest {
 
 			assertEquals(18, snapshot.lastMessageId());
 			assertEquals(1, snapshot.messages().size());
-			assertEquals("hello", snapshot.messages().getFirst().payload().path("message").asText());
-			assertTrue(snapshot.messages().getFirst().payload().path("futureField").asBoolean());
+			assertEquals("hello world+1", snapshot.messages().getFirst().message());
+			assertEquals("EAGLE1", snapshot.messages().getFirst().callsign());
+			assertEquals("client-7", snapshot.messages().getFirst().userId());
+			assertEquals(4, snapshot.messages().getFirst().accountId());
+			assertEquals("geofs-chat-message", snapshot.messages().getFirst().style());
+			assertTrue(MAPPER.readTree(snapshot.messages().getFirst().rawPayloadJson())
+					.path("futureField").asBoolean());
 			assertEquals("configured-origin", body.path("origin").asText());
 			assertEquals(4, body.path("acid").asInt());
 			assertEquals("", body.path("m").asText());

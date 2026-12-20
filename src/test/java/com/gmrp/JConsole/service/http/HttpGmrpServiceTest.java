@@ -73,7 +73,9 @@ class HttpGmrpServiceTest {
 	void getSerializesChatSnapshotsWithoutChatSpecificServiceChanges() throws Exception {
 		HttpGmrpService service = new HttpGmrpService("127.0.0.1", 0, "/chat");
 		ChatSnapshot chat = new ChatSnapshot(
-				List.of(new ChatMessage(MAPPER.readTree("{\"message\":\"hello\"}"))), 18);
+				List.of(new ChatMessage("hello", "EAGLE1", "player-7", 17, "message",
+						"{\"msg\":\"hello\",\"cs\":\"EAGLE1\",\"uid\":\"player-7\",\"acid\":17,\"rs\":\"message\"}")),
+				18);
 		service.connect(Flowable.empty(), Map.of(), metadata -> new DataEnvelope(chat));
 
 		try {
@@ -82,8 +84,9 @@ class HttpGmrpServiceTest {
 			assertEquals(200, response.statusCode());
 			JsonNode body = MAPPER.readTree(response.body());
 			assertEquals(18, body.path("data").path("lastMessageId").asLong());
+			assertEquals("hello", body.path("data").path("messages").get(0).path("message").asText());
 			assertEquals("hello", body.path("data").path("messages").get(0)
-					.path("payload").path("message").asText());
+					.path("payload").path("msg").asText());
 		} finally {
 			service.close();
 		}
@@ -189,7 +192,9 @@ class HttpGmrpServiceTest {
 		User user = new User("player-17", null, "TEST", null, null, null, null,
 				new Aircraft(null, "", null, new AircraftState(null, null, null)), timestamp);
 		ChatSnapshot chat = new ChatSnapshot(
-				List.of(new ChatMessage(MAPPER.readTree("{\"message\":\"live\"}"))), 24);
+				List.of(new ChatMessage("live", "TEST", "player-17", null, null,
+						"{\"msg\":\"live\",\"cs\":\"TEST\",\"uid\":\"player-17\"}")),
+				24);
 		Client client = new Client() {
 			@Override
 			public Single<InputUpdate> fetch(Map<String, String> callerMeta) {
@@ -213,8 +218,9 @@ class HttpGmrpServiceTest {
 			JsonNode api = MAPPER.readTree(response.body());
 			assertEquals(1, api.path("data").path("map").path("count").asInt());
 			assertEquals(24, api.path("data").path("chat").path("lastMessageId").asLong());
+			assertEquals("live", api.path("data").path("chat").path("messages").get(0).path("message").asText());
 			assertEquals("live", api.path("data").path("chat").path("messages").get(0)
-					.path("payload").path("message").asText());
+					.path("payload").path("msg").asText());
 			assertEquals("player-17", api.path("data").path("map").path("users").get(0).path("id").asText());
 			assertFalse(api.path("data").path("map").path("users").get(0).has("isGrounded"));
 			assertTrue(api.path("data").path("map").path("users").get(0).path("airspeed").isNull());

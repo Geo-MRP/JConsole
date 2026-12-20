@@ -123,7 +123,7 @@ class HttpGmrpClientTest {
 		HttpResponse<String> mapResponse = response(200, MAP_RESPONSE);
 		HttpResponse<String> chatResponse = response(200, """
 				{"myId":"client-7","lastMsgId":18,"serverTime":1700000000000,
-				"chatMessages":[{"message":"hello"}]}
+				"chatMessages":[{"msg":"hello","cs":"EAGLE1","uid":"client-7","acid":466740,"rs":"message"}]}
 				""");
 		when(httpClient.sendAsync(isA(HttpRequest.class),
 				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
@@ -148,7 +148,7 @@ class HttpGmrpClientTest {
 			assertEquals(1, snapshot.map().count());
 			assertEquals("42", snapshot.map().users().getFirst().id());
 			assertEquals(18, snapshot.chat().lastMessageId());
-			assertEquals("hello", snapshot.chat().messages().getFirst().payload().path("message").asText());
+			assertEquals("hello", snapshot.chat().messages().getFirst().message());
 			assertTrue(client.hasActiveUpdateStream());
 			assertEquals(List.of("GET", "POST"), capturedRequestMethods(httpClient));
 		} finally {
@@ -162,7 +162,7 @@ class HttpGmrpClientTest {
 		HttpResponse<String> mapResponse = response(200, MAP_RESPONSE);
 		HttpResponse<String> chatResponse = response(200, """
 				{"myId":"client-7","lastMsgId":18,"serverTime":1700000000000,
-				"chatMessages":[{"message":"live"}]}
+				"chatMessages":[{"msg":"live","cs":"EAGLE1","uid":"client-7","acid":466740,"rs":"message"}]}
 				""");
 		when(httpClient.sendAsync(isA(HttpRequest.class),
 				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
@@ -187,7 +187,7 @@ class HttpGmrpClientTest {
 			assertEquals(1, snapshot.map().count());
 			assertEquals("42", snapshot.map().users().getFirst().id());
 			assertEquals(18, snapshot.chat().lastMessageId());
-			assertEquals("live", snapshot.chat().messages().getFirst().payload().path("message").asText());
+			assertEquals("live", snapshot.chat().messages().getFirst().message());
 			assertEquals(List.of("GET", "POST"), capturedRequestMethods(httpClient));
 		} finally {
 			client.close();
