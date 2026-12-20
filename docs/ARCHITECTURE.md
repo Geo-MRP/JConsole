@@ -174,3 +174,12 @@ logged but not returned to callers. The
 `HttpGmrpServiceTest` exercises the HTTP contract through the wrapper as well as
 error handling and authentication; client DTO and mapper tests cover the input
 boundary.
+
+## SQL adapters
+
+The JDBC input adapter is `com.gmrp.JConsole.client.sql.SqlClient`; the output
+adapter is `com.gmrp.JConsole.service.sql.SqlService`. They use the normalized
+map and chat snapshot tables documented in [`SQL_CLIENT.md`](SQL_CLIENT.md).
+Both support SQLite and PostgreSQL JDBC URLs. The input adapter polls at a
+configurable interval; the output service supports distinct-change history or
+latest-state storage and creates its tables if absent.
