@@ -116,6 +116,7 @@ class HttpMapUserStateTest {
 				  "acid":null,
 				  "ac":"",
 				  "cs":"TEST",
+				  "ad":true,
 				  "st":{"gr":1,"ge":null,"as":8024386379,"futureState":1},
 				  "ti":null,
 				  "co":[],
@@ -128,6 +129,7 @@ class HttpMapUserStateTest {
 		assertEquals("player-with-text-id", map.users().getFirst().id());
 		assertNull(map.users().getFirst().acid());
 		assertNull(map.users().getFirst().ac());
+		assertEquals(Boolean.TRUE, map.users().getFirst().ad());
 		assertNull(map.users().getFirst().st().ge());
 		assertNull(map.users().getFirst().st().as());
 		assertNull(map.users().getFirst().ti());

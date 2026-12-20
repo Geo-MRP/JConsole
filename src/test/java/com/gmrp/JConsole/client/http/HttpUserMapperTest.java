@@ -37,7 +37,8 @@ class HttpUserMapperTest {
 				state,
 				List.of(48.8566, 2.3522, 10000.0, 1.0, 2.0, 90.0),
 				List.of(240.0, 0.0, 5.0, 0.1, 0.0, 0.2),
-				BigDecimal.valueOf(1700000000.0));
+				BigDecimal.valueOf(1700000000.0),
+				true);
 
 		User user = HttpUserMapper.toDomain(dto);
 
@@ -45,6 +46,7 @@ class HttpUserMapperTest {
 		assertEquals("100", user.id());
 		assertEquals(200, user.accountId());
 		assertEquals("AFR123", user.callsign());
+		assertEquals(Boolean.TRUE, user.isTraffic());
 		assertEquals(240, user.airspeed());
 		assertEquals(Instant.ofEpochSecond(1700000000L), user.timestamp());
 

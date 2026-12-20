@@ -12,6 +12,7 @@ import com.gmrp.JConsole.client.http.mapper.HttpUserMapper;
 import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.model.ChatSnapshot;
+import com.gmrp.JConsole.model.Aircraft;
 import com.gmrp.JConsole.model.GameSnapshot;
 import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
@@ -41,6 +42,7 @@ public class HttpGmrpClient implements Client {
 	private final HttpClient client;
 	private final ObjectMapper mapper;
 	private final HttpChatClient chatClient;
+	private final HttpAircraftCatalogClient aircraftCatalogClient;
 	private final AtomicReference<List<User>> latestUsers = new AtomicReference<>(List.of());
 	private final AtomicReference<ChatSnapshot> latestChat = new AtomicReference<>(ChatSnapshot.empty());
 	private final AtomicBoolean mapLoaded = new AtomicBoolean();
@@ -51,11 +53,24 @@ public class HttpGmrpClient implements Client {
 			HttpClient client,
 			ObjectMapper mapper,
 			HttpChatClient chatClient) {
+		this(mapUri, timeout, client, mapper, chatClient, null);
+	}
+
+	public HttpGmrpClient(
+			URI mapUri,
+			Duration timeout,
+			HttpClient client,
+			ObjectMapper mapper,
+			HttpChatClient chatClient,
+			URI aircraftCatalogEndpoint) {
 		this.mapUri = Objects.requireNonNull(mapUri);
 		this.timeout = Objects.requireNonNull(timeout);
 		this.client = Objects.requireNonNull(client);
 		this.mapper = Objects.requireNonNull(mapper);
 		this.chatClient = Objects.requireNonNull(chatClient);
+		this.aircraftCatalogClient = aircraftCatalogEndpoint == null
+				? null
+				: new HttpAircraftCatalogClient(aircraftCatalogEndpoint, timeout, client, mapper);
 	}
 
 	public CompletableFuture<List<User>> getUsers() {
@@ -84,7 +99,8 @@ public class HttpGmrpClient implements Client {
 					} catch (JsonProcessingException e) {
 						throw new CompletionException(new IllegalStateException("Failed to parse map response", e));
 					}
-				});
+				})
+				.thenCompose(this::enrichAircraftNames);
 	}
 
 	@Override
@@ -141,5 +157,45 @@ public class HttpGmrpClient implements Client {
 
 	private void updateLatestChat(ChatSnapshot incoming) {
 		latestChat.updateAndGet(current -> incoming.lastMessageId() < current.lastMessageId() ? current : incoming);
+	}
+
+	private CompletableFuture<List<User>> enrichAircraftNames(List<User> users) {
+		if (aircraftCatalogClient == null) {
+			return CompletableFuture.completedFuture(users);
+		}
+
+		List<CompletableFuture<User>> enrichedUsers = users.stream()
+				.map(user -> enrichAircraftName(user).exceptionally(error -> {
+					LOGGER.debug("Could not resolve aircraft name for aircraft {} ({})",
+							user.aircraft().id(), error.getClass().getSimpleName());
+					return user;
+				}))
+				.toList();
+		return CompletableFuture.allOf(enrichedUsers.toArray(CompletableFuture[]::new))
+				.thenApply(ignored -> enrichedUsers.stream().map(CompletableFuture::join).toList());
+	}
+
+	private CompletableFuture<User> enrichAircraftName(User user) {
+		Aircraft aircraft = user.aircraft();
+		if (aircraft == null || aircraft.id() == null || aircraft.name() != null) {
+			return CompletableFuture.completedFuture(user);
+		}
+		return aircraftCatalogClient.findName(aircraft.id())
+				.thenApply(name -> name.map(value -> withAircraftName(user, value)).orElse(user));
+	}
+
+	private static User withAircraftName(User user, String name) {
+		Aircraft original = user.aircraft();
+		Aircraft named = new Aircraft(original.id(), name, original.livery(), original.state());
+		return new User(
+				user.id(),
+				user.accountId(),
+				user.callsign(),
+				user.isTraffic(),
+				user.geoPose(),
+				user.twist(),
+				user.airspeed(),
+				named,
+				user.timestamp());
 	}
 }

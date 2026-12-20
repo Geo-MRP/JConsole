@@ -9,6 +9,7 @@ public record User(
 		String id,
 		Integer accountId,
 		String callsign,
+		Boolean isTraffic,
 
 		GeoPose geoPose,
 		Twist twist,

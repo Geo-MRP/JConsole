@@ -45,6 +45,7 @@ class HttpGmrpClientTest {
 			    "acid": 99,
 			    "ac": 3,
 			    "cs": "TEST",
+			    "ad": true,
 			    "st": {"ge": 1, "ac": 0, "op": 1, "as": 120},
 			    "co": [48.0, 2.0, 1000.0, 0.0, 0.0, 90.0],
 			    "ve": [120.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -72,9 +73,48 @@ class HttpGmrpClientTest {
 		assertEquals(1, mapSnapshot.count());
 		User user = users.getFirst();
 		assertEquals("42", user.id());
+		assertEquals(99, user.accountId());
 		assertEquals("TEST", user.callsign());
+		assertEquals(Boolean.TRUE, user.isTraffic());
 		assertEquals("http://localhost/map", requestUri(httpClient).toString());
 		assertEquals("GET", capturedRequestMethod(httpClient));
+	}
+
+	@Test
+	void aircraftCatalogEnrichesNamesAndCachesResolvedIds() {
+		HttpClient httpClient = mock(HttpClient.class);
+		HttpResponse<String> mapResponse = response(200, MAP_RESPONSE);
+		HttpResponse<String> catalogResponse = response(200, """
+				{"id":3,"name":"Cessna 172","fullPath":"/models/aircraft/c172/",
+				"isPremium":false,"isCommunity":false,"definition":"ignored"}
+				""");
+		when(httpClient.sendAsync(isA(HttpRequest.class),
+				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+				.thenReturn(CompletableFuture.completedFuture(mapResponse),
+						CompletableFuture.completedFuture(catalogResponse),
+						CompletableFuture.completedFuture(mapResponse));
+		HttpGmrpClient client = new HttpGmrpClient(
+				MAP_URI,
+				Duration.ofSeconds(5),
+				httpClient,
+				new ObjectMapper(),
+				mockChatClient(),
+				URI.create("http://localhost/models/aircraft/load.php"));
+
+		try {
+			User resolved = client.getUsers().join().getFirst();
+			User cached = client.getUsers().join().getFirst();
+
+			assertEquals("Cessna 172", resolved.aircraft().name());
+			assertEquals("Cessna 172", cached.aircraft().name());
+			assertEquals(Boolean.TRUE, resolved.isTraffic());
+			org.mockito.ArgumentCaptor<HttpRequest> requests = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+			verify(httpClient, times(3)).sendAsync(requests.capture(),
+					org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+			assertTrue(requests.getAllValues().get(1).uri().toString().contains("id=3"));
+		} finally {
+			client.close();
+		}
 	}
 
 	@Test

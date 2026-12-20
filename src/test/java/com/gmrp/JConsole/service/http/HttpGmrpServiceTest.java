@@ -42,7 +42,7 @@ class HttpGmrpServiceTest {
 		HttpGmrpService service = new HttpGmrpService("127.0.0.1", 0, "/map");
 		AtomicReference<Map<String, String>> receivedMetadata = new AtomicReference<>();
 		Instant timestamp = Instant.parse("2026-01-02T03:04:05Z");
-		User user = new User("17", 19, "TEST", null, null, 120,
+		User user = new User("17", 19, "TEST", null, null, null, 120,
 				new Aircraft(2, "A", null, new AircraftState(false, true, false)), timestamp);
 		DataEnvelope current = new DataEnvelope(List.of(user), Map.of("source", "test"), timestamp, 23);
 		service.connect(Flowable.empty(), Map.of(), metadata -> {
@@ -186,7 +186,7 @@ class HttpGmrpServiceTest {
 	@Test
 	void getFetchesAndReturnsTheWrappersDomainSnapshot() throws Exception {
 		Instant timestamp = Instant.parse("2026-01-02T03:04:05Z");
-		User user = new User("player-17", null, "TEST", null, null, null,
+		User user = new User("player-17", null, "TEST", null, null, null, null,
 				new Aircraft(null, "", null, new AircraftState(null, null, null)), timestamp);
 		ChatSnapshot chat = new ChatSnapshot(
 				List.of(new ChatMessage(MAPPER.readTree("{\"message\":\"live\"}"))), 24);

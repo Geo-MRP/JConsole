@@ -18,5 +18,17 @@ public record HttpMapUser(
 		HttpMapUserState st,
 		List<Double> co,
 		List<Double> ve,
-		BigDecimal ti) {
+		BigDecimal ti,
+		@JsonDeserialize(using = HttpMapNullableBooleanDeserializer.class) Boolean ad) {
+	public HttpMapUser(
+			String id,
+			Integer acid,
+			Integer ac,
+			String cs,
+			HttpMapUserState st,
+			List<Double> co,
+			List<Double> ve,
+			BigDecimal ti) {
+		this(id, acid, ac, cs, st, co, ve, ti, null);
+	}
 }

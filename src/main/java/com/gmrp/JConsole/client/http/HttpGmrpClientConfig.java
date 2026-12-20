@@ -15,6 +15,7 @@ public class HttpGmrpClientConfig implements ClientConfig {
 	private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
 	private URI mapEndpoint;
+	private URI aircraftCatalogEndpoint;
 	private Duration timeout = DEFAULT_TIMEOUT;
 	private URI chatEndpoint;
 	private String chatOrigin;
@@ -36,6 +37,7 @@ public class HttpGmrpClientConfig implements ClientConfig {
 		}
 
 		mapEndpoint = URI.create(endpoint);
+		aircraftCatalogEndpoint = optionalUri("CLIENT_HTTP_AIRCRAFT_CATALOG_ENDPOINT");
 		timeout = Duration.parse(System.getenv().getOrDefault("CLIENT_HTTP_TIMEOUT", DEFAULT_TIMEOUT.toString()));
 		chatEndpoint = requiredUri("CLIENT_HTTP_CHAT_ENDPOINT");
 		chatOrigin = required("CLIENT_HTTP_CHAT_ORIGIN");
@@ -57,15 +59,23 @@ public class HttpGmrpClientConfig implements ClientConfig {
 				chatPollInterval,
 				HttpClient.newHttpClient(),
 				new ObjectMapper());
-		return new HttpGmrpClientBuilder()
+		HttpGmrpClientBuilder builder = new HttpGmrpClientBuilder()
 				.withTimeout(timeout)
 				.withMapEndpoint(mapEndpoint)
-				.withChatClient(chatClient)
-				.build();
+				.withChatClient(chatClient);
+		if (aircraftCatalogEndpoint != null) {
+			builder.withAircraftCatalogEndpoint(aircraftCatalogEndpoint);
+		}
+		return builder.build();
 	}
 
 	private static URI requiredUri(String key) {
 		return URI.create(required(key));
+	}
+
+	private static URI optionalUri(String key) {
+		String value = System.getenv(key);
+		return value == null || value.isBlank() ? null : URI.create(value);
 	}
 
 	private static String required(String key) {

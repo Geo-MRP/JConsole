@@ -48,6 +48,7 @@ public class HttpUserMapper {
 				dto.id(),
 				dto.acid(),
 				dto.cs(),
+				dto.ad(),
 				geoPose,
 				twist,
 				airspeed,

@@ -79,17 +79,27 @@ in this project. Polling retries transient failures and serializes overlapping
 requests to protect cursor state. The wrapper continues to use `CLIENT=HTTP`;
 there is no separate chat client mode.
 
+`CLIENT_HTTP_AIRCRAFT_CATALOG_ENDPOINT` is optional and should be an absolute
+URI pointing to GeoFS's aircraft loader (for example
+`https://www.geo-fs.com/models/aircraft/load.php`). When configured, the client
+resolves each distinct aircraft ID with an `id` query parameter and
+caches the returned aircraft name. Catalog lookup failures do not block map
+updates; aircraft names remain `null` when the endpoint is not configured or a
+name cannot be resolved.
+
 The map client converts its wire DTOs into domain `User` records. Unknown map
 fields are ignored. String user IDs remain strings; absent or invalid
 account/aircraft IDs, aircraft state flags, airspeed, and timestamps remain
 `null` rather than being changed to plausible-looking zero values. Coordinates
 and velocities are represented by `GeoPose` and `Twist`; timestamps are
 represented as `Instant` with nanosecond precision. Livery path, index, and
-source URL are retained when available. Aircraft names are not present in the
-multiplayer map payload and remain `null` until resolved from a catalog. Invalid
-map entries are omitted, and the domain map count is the number of valid users
-in the snapshot. The source `co` vector is interpreted in `[latitude, longitude,
-altitude, roll, pitch, yaw]` order, and
+source URL are retained when available. The map user's `ad` flag is exposed as
+`isTraffic`; it marks traffic/ADS-B users in GeoFS. Aircraft names are not
+present in the multiplayer map payload and remain `null` until resolved from
+the optional catalog. Invalid map entries are omitted, and the domain map count
+is calculated from the valid users in the snapshot rather than trusting the
+server-reported count. The source `co` vector is interpreted in
+`[latitude, longitude, altitude, roll, pitch, yaw]` order, and
 `ve` in `[linearX, linearY, linearZ, angularX, angularY, angularZ]` order.
 Altitude, velocity components, and airspeed are passed through as numeric
 source values without unit conversion; their exact units are not yet asserted
@@ -111,6 +121,7 @@ output is the JConsole domain API. A successful response has this shape:
           "id": "player-id",
           "accountId": null,
           "callsign": "EXAMPLE",
+          "isTraffic": null,
           "geoPose": null,
           "twist": null,
           "airspeed": null,
