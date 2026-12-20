@@ -175,12 +175,11 @@ logged but not returned to callers. The
 error handling and authentication; client DTO and mapper tests cover the input
 boundary.
 
-## SQL input adapter
+## SQL adapters
 
-The JDBC input adapter is `com.gmrp.JConsole.client.sql.SqlClient`. It reads the
-latest normalized map and chat snapshots from `map_snapshots`,
-`map_snapshot_users`, `chat_snapshots`, and `chat_snapshot_messages`, and polls
-them at a configurable interval. It supports SQLite and PostgreSQL JDBC URLs.
-The required columns and environment variables are documented in
-[`SQL_CLIENT.md`](SQL_CLIENT.md). The adapter is read-only and expects the schema
-to be provisioned separately.
+The JDBC input adapter is `com.gmrp.JConsole.client.sql.SqlClient`; the output
+adapter is `com.gmrp.JConsole.service.sql.SqlService`. They use the normalized
+map and chat snapshot tables documented in [`SQL_CLIENT.md`](SQL_CLIENT.md).
+Both support SQLite and PostgreSQL JDBC URLs. The input adapter polls at a
+configurable interval; the output service supports distinct-change history or
+latest-state storage and creates its tables if absent.

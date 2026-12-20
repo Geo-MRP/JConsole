@@ -1,4 +1,4 @@
-# SQL input client
+# SQL client and service
 
 The SQL input adapter reads the latest JConsole-shaped map and chat snapshots
 using standard JDBC. SQLite and PostgreSQL drivers are bundled. The adapter
@@ -22,8 +22,10 @@ the core suppresses repeated identical combined payloads.
 ## Required tables
 
 Identifiers and column names are fixed in this initial adapter. `UUID` means a
-UUID value (text is suitable for SQLite); timestamps should be ISO-8601 with a
-UTC `Z` or explicit offset. PostgreSQL may use native UUID and timestamp types.
+UUID value (text is suitable for SQLite). To keep SQLite ordering chronological,
+timestamps stored as text should use UTC `Z` and fixed nine-digit fractional
+seconds, for example `2026-12-20T14:02:12.000000000Z`. PostgreSQL readers may
+also use native UUID and timestamp columns.
 
 ### `map_snapshots`
 
@@ -96,7 +98,7 @@ message_count INTEGER NOT NULL
 One row per message in that batch. Primary key:
 `(chat_snapshot_id, message_ordinal)`; `chat_snapshot_id` references
 `chat_snapshots.snapshot_id`. `payload` contains the original GeoFS message
-object as JSON, preserving fields not currently mapped by JConsole.
+object as JSON text, preserving fields not currently mapped by JConsole.
 
 ```text
 chat_snapshot_id UUID NOT NULL
@@ -106,8 +108,30 @@ callsign TEXT NULL
 user_id TEXT NULL
 account_id INTEGER NULL
 style TEXT NULL
-payload JSON NOT NULL
+payload TEXT NOT NULL
 ```
 
-`message_count` must match the number of child message rows. PostgreSQL can use
-`JSONB` for `payload`; SQLite can store it as JSON text.
+`message_count` must match the number of child message rows. The SQL service
+creates these tables with `TEXT` for timestamps and `payload`, keeping its DDL
+portable across SQLite and PostgreSQL. Consumers can cast the payload text to
+`JSONB` in PostgreSQL queries when desired.
+
+## SQL output service
+
+Select the output adapter with `SERVICE=SQL`. It creates the tables and indexes
+above if absent, then writes map and chat component changes transactionally.
+Configuration:
+
+| Environment variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `SERVICE_SQL_JDBC_URL` | Yes | — | JDBC URL for SQLite or PostgreSQL |
+| `SERVICE_SQL_USERNAME` | No | — | Database username |
+| `SERVICE_SQL_PASSWORD` | No | — | Database password |
+| `SERVICE_SQL_MODE` | No | `HISTORY` | `HISTORY` appends distinct component changes; `LATEST` replaces the current map/chat component rows |
+| `SERVICE_SQL_QUERY_TIMEOUT_SECONDS` | No | `10` | Timeout applied to SQL statements |
+
+`HISTORY` records state changes observed by JConsole, not periodic samples.
+Unchanged map state is not written again just because chat changed, and vice
+versa. `LATEST` keeps only the newest stored map and chat component. The service
+does not prune history or support custom table/query mappings in this initial
+version.
