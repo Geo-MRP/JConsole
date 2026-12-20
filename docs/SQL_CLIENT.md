@@ -1,9 +1,16 @@
 # SQL client and service
 
-The SQL input adapter reads the latest JConsole-shaped map and chat snapshots
-using standard JDBC. SQLite and PostgreSQL drivers are bundled. The adapter
-does not create or alter tables; the source database must already contain the
-tables below. Grant the configured database user read access only.
+JConsole has two JDBC adapters that share a fixed relational schema:
+
+- **SQL client (input):** reads the latest map and chat snapshots from an
+  existing database.
+- **SQL service (output):** writes snapshots to a database and creates the
+  required tables and indexes if absent.
+
+Both use standard JDBC and include SQLite and PostgreSQL drivers. Table names
+and columns are fixed in this initial version; arbitrary queries or external
+table mappings are not supported. Use a read-only database account for the
+client and a database account with create/write permissions for the service.
 
 Select the adapter with `CLIENT=SQL`. Configure its connection with:
 
@@ -17,7 +24,36 @@ Select the adapter with `CLIENT=SQL`. Configure its connection with:
 
 The client supports both `fetch()` and a polling `updates()` stream. Each read
 loads the most recent map snapshot and most recent chat snapshot independently;
-the core suppresses repeated identical combined payloads.
+it does not replay the history. The polling stream performs an immediate read,
+then repeats at `CLIENT_SQL_POLL_INTERVAL`. It reads both components each time;
+the core suppresses repeated identical combined payloads. A client poll error
+is logged and the stream retries on the next interval. Direct `fetch()` reports
+the error to its caller.
+
+## Quick setup
+
+For example, to read GeoFS over HTTP and write distinct changes to PostgreSQL:
+
+```sh
+CLIENT=HTTP
+SERVICE=SQL
+SERVICE_SQL_JDBC_URL=jdbc:postgresql://localhost:5432/jconsole
+SERVICE_SQL_USERNAME=jconsole_writer
+SERVICE_SQL_PASSWORD="${DB_PASSWORD}"
+SERVICE_SQL_MODE=HISTORY
+```
+
+Supply `DB_PASSWORD` through the process environment or a secret manager; do
+not store credentials in the repository. The HTTP client also requires its own
+`CLIENT_HTTP_*` settings. For a local
+SQLite database, set the output URL to `jdbc:sqlite:./data/jconsole.db`; the
+database file is created by the SQLite driver (the parent directory must
+already exist).
+
+To read from that same PostgreSQL schema and serve HTTP instead, select
+`CLIENT=SQL` and `SERVICE=HTTP`, then configure `CLIENT_SQL_JDBC_URL` and the
+HTTP service/client settings required by the chosen adapters. Do not commit
+database passwords to source control.
 
 ## Required tables
 
@@ -130,8 +166,43 @@ Configuration:
 | `SERVICE_SQL_MODE` | No | `HISTORY` | `HISTORY` appends distinct component changes; `LATEST` replaces the current map/chat component rows |
 | `SERVICE_SQL_QUERY_TIMEOUT_SECONDS` | No | `10` | Timeout applied to SQL statements |
 
-`HISTORY` records state changes observed by JConsole, not periodic samples.
-Unchanged map state is not written again just because chat changed, and vice
-versa. `LATEST` keeps only the newest stored map and chat component. The service
-does not prune history or support custom table/query mappings in this initial
-version.
+### Storage behavior
+
+The service receives the wrapper's ordered stream of distinct `GameSnapshot`s.
+It compares map and chat components independently and writes only the component
+that changed. Parent and child rows for an update are written in one transaction.
+The service stores the envelope timestamp and sequence ID; each process run has
+its own `run_id`.
+
+- **`HISTORY`** (default) appends each distinct component change delivered to
+  the SQL service. This is change-based snapshot history, not periodic sampling
+  and not a durable event log. JConsole's dispatcher is bounded and may discard
+  older pending snapshots if a slow consumer falls behind.
+- **`LATEST`** deletes the previous rows for a changed component and inserts
+  its replacement. A map-only change leaves the latest chat rows intact, and a
+  chat-only change leaves the map rows intact. This mode is global to the
+  database, so use only one writer at a time.
+
+The client orders snapshots by `snapshot_at`, `sequence_id`, then
+`snapshot_id`, descending. The service stores UTC timestamps with fixed
+nanosecond precision so text ordering is chronological in SQLite as well as
+PostgreSQL. Empty map snapshots and empty chat batches have a parent row and a
+`user_count`/`message_count` of zero, with no child rows. `last_message_id` is
+the GeoFS chat poll cursor; JConsole does not infer a per-message ID.
+
+### Provisioning, failures, and limits
+
+The service uses `CREATE TABLE IF NOT EXISTS`; it does not migrate or repair an
+existing incompatible schema. The client never creates tables. Create the
+schema by starting the SQL service once, or provision the documented tables
+yourself before starting the client. A client read also requires at least one
+map snapshot and one chat snapshot; until both exist, `fetch()` fails and the
+polling stream logs the error and retries on its next interval.
+
+Each write is transactional. On a write error, the service logs it and leaves
+its component cache unchanged, so a later input update will retry the then-
+current component state. There is no durable retry queue; if no later update
+arrives, the failed write is not retried. SQL errors are logged locally and are
+not returned to GeoFS or to a caller. The initial implementation does not
+support retention/pruning, custom schemas/table names, arbitrary SQL queries,
+or periodic sampling.
