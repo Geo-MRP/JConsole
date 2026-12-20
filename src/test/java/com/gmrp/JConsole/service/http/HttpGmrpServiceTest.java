@@ -9,8 +9,10 @@ import com.gmrp.JConsole.client.Client;
 import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.model.Aircraft;
+import com.gmrp.JConsole.model.AircraftState;
 import com.gmrp.JConsole.model.ChatMessage;
 import com.gmrp.JConsole.model.ChatSnapshot;
+import com.gmrp.JConsole.model.GameSnapshot;
 import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
 import com.gmrp.JConsole.wrapper.Wrapper;
@@ -40,7 +42,8 @@ class HttpGmrpServiceTest {
 		HttpGmrpService service = new HttpGmrpService("127.0.0.1", 0, "/map");
 		AtomicReference<Map<String, String>> receivedMetadata = new AtomicReference<>();
 		Instant timestamp = Instant.parse("2026-01-02T03:04:05Z");
-		User user = new User("17", 19, "TEST", null, false, null, 120, new Aircraft(2, "A"), timestamp);
+		User user = new User("17", 19, "TEST", null, null, null, 120,
+				new Aircraft(2, "A", null, new AircraftState(false, true, false)), timestamp);
 		DataEnvelope current = new DataEnvelope(List.of(user), Map.of("source", "test"), timestamp, 23);
 		service.connect(Flowable.empty(), Map.of(), metadata -> {
 			receivedMetadata.set(metadata);
@@ -183,13 +186,15 @@ class HttpGmrpServiceTest {
 	@Test
 	void getFetchesAndReturnsTheWrappersDomainSnapshot() throws Exception {
 		Instant timestamp = Instant.parse("2026-01-02T03:04:05Z");
-		User user = new User("player-17", null, "TEST", null, null, null, null, new Aircraft(null, ""), timestamp);
+		User user = new User("player-17", null, "TEST", null, null, null, null,
+				new Aircraft(null, "", null, new AircraftState(null, null, null)), timestamp);
 		ChatSnapshot chat = new ChatSnapshot(
 				List.of(new ChatMessage(MAPPER.readTree("{\"message\":\"live\"}"))), 24);
 		Client client = new Client() {
 			@Override
 			public Single<InputUpdate> fetch(Map<String, String> callerMeta) {
-				return Single.just(new InputUpdate(new DataEnvelope(new MapSnapshot(List.of(user), chat))));
+				return Single.just(new InputUpdate(new DataEnvelope(
+						new GameSnapshot(new MapSnapshot(List.of(user)), chat))));
 			}
 
 			@Override
@@ -206,14 +211,17 @@ class HttpGmrpServiceTest {
 
 			assertEquals(200, response.statusCode());
 			JsonNode api = MAPPER.readTree(response.body());
-			assertEquals(1, api.path("data").path("count").asInt());
+			assertEquals(1, api.path("data").path("map").path("count").asInt());
 			assertEquals(24, api.path("data").path("chat").path("lastMessageId").asLong());
 			assertEquals("live", api.path("data").path("chat").path("messages").get(0)
 					.path("payload").path("message").asText());
-			assertEquals("player-17", api.path("data").path("users").get(0).path("id").asText());
-			assertTrue(api.path("data").path("users").get(0).has("isGrounded"));
-			assertTrue(api.path("data").path("users").get(0).path("airspeed").isNull());
-			assertEquals(timestamp.toString(), api.path("data").path("users").get(0).path("timestamp").asText());
+			assertEquals("player-17", api.path("data").path("map").path("users").get(0).path("id").asText());
+			assertFalse(api.path("data").path("map").path("users").get(0).has("isGrounded"));
+			assertTrue(api.path("data").path("map").path("users").get(0).path("airspeed").isNull());
+			assertTrue(api.path("data").path("map").path("users").get(0)
+					.path("aircraft").path("state").path("gearDeployed").isNull());
+			assertEquals(timestamp.toString(),
+					api.path("data").path("map").path("users").get(0).path("timestamp").asText());
 		} finally {
 			wrapper.close();
 		}

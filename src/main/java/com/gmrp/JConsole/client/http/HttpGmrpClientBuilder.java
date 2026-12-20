@@ -15,11 +15,17 @@ public class HttpGmrpClientBuilder extends ClientBuilder {
 	private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
 	private URI mapUri;
+	private URI aircraftCatalogUri;
 	private Duration timeout = DEFAULT_TIMEOUT;
 	private HttpChatClient chatClient;
 
 	public HttpGmrpClientBuilder withMapEndpoint(URI uri) {
 		this.mapUri = Objects.requireNonNull(uri);
+		return this;
+	}
+
+	public HttpGmrpClientBuilder withAircraftCatalogEndpoint(URI uri) {
+		this.aircraftCatalogUri = Objects.requireNonNull(uri);
 		return this;
 	}
 
@@ -43,6 +49,7 @@ public class HttpGmrpClientBuilder extends ClientBuilder {
 		if (chatClient == null) {
 			throw new IllegalStateException("Chat client must be configured");
 		}
-		return new HttpGmrpClient(mapUri, timeout, HttpClient.newHttpClient(), new ObjectMapper(), chatClient);
+		return new HttpGmrpClient(
+				mapUri, timeout, HttpClient.newHttpClient(), new ObjectMapper(), chatClient, aircraftCatalogUri);
 	}
 }

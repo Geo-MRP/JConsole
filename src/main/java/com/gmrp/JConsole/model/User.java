@@ -9,9 +9,9 @@ public record User(
 		String id,
 		Integer accountId,
 		String callsign,
+		Boolean isTraffic,
 
 		GeoPose geoPose,
-		Boolean isGrounded,
 		Twist twist,
 		Integer airspeed,
 

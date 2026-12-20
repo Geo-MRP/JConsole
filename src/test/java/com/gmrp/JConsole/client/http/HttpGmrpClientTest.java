@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.model.ChatSnapshot;
+import com.gmrp.JConsole.model.GameSnapshot;
 import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
 import io.reactivex.rxjava3.core.Flowable;
@@ -44,7 +45,8 @@ class HttpGmrpClientTest {
 			    "acid": 99,
 			    "ac": 3,
 			    "cs": "TEST",
-			    "st": {"gr": 0, "as": 120},
+			    "ad": true,
+			    "st": {"ge": 1, "ac": 0, "op": 1, "as": 120},
 			    "co": [48.0, 2.0, 1000.0, 0.0, 0.0, 90.0],
 			    "ve": [120.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 			    "ti": 1700000000.0
@@ -65,14 +67,54 @@ class HttpGmrpClientTest {
 		InputUpdate update = client.fetch(Map.of("requester", "test")).blockingGet();
 
 		assertTrue(client.supportsFetch());
-		MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
-		List<User> users = snapshot.users();
-		assertEquals(1, snapshot.count());
+		GameSnapshot snapshot = assertInstanceOf(GameSnapshot.class, update.data().getPayload());
+		MapSnapshot mapSnapshot = snapshot.map();
+		List<User> users = mapSnapshot.users();
+		assertEquals(1, mapSnapshot.count());
 		User user = users.getFirst();
 		assertEquals("42", user.id());
+		assertEquals(99, user.accountId());
 		assertEquals("TEST", user.callsign());
+		assertEquals(Boolean.TRUE, user.isTraffic());
 		assertEquals("http://localhost/map", requestUri(httpClient).toString());
 		assertEquals("GET", capturedRequestMethod(httpClient));
+	}
+
+	@Test
+	void aircraftCatalogEnrichesNamesAndCachesResolvedIds() {
+		HttpClient httpClient = mock(HttpClient.class);
+		HttpResponse<String> mapResponse = response(200, MAP_RESPONSE);
+		HttpResponse<String> catalogResponse = response(200, """
+				{"id":3,"name":"Cessna 172","fullPath":"/models/aircraft/c172/",
+				"isPremium":false,"isCommunity":false,"definition":"ignored"}
+				""");
+		when(httpClient.sendAsync(isA(HttpRequest.class),
+				org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+				.thenReturn(CompletableFuture.completedFuture(mapResponse),
+						CompletableFuture.completedFuture(catalogResponse),
+						CompletableFuture.completedFuture(mapResponse));
+		HttpGmrpClient client = new HttpGmrpClient(
+				MAP_URI,
+				Duration.ofSeconds(5),
+				httpClient,
+				new ObjectMapper(),
+				mockChatClient(),
+				URI.create("http://localhost/models/aircraft/load.php"));
+
+		try {
+			User resolved = client.getUsers().join().getFirst();
+			User cached = client.getUsers().join().getFirst();
+
+			assertEquals("Cessna 172", resolved.aircraft().name());
+			assertEquals("Cessna 172", cached.aircraft().name());
+			assertEquals(Boolean.TRUE, resolved.isTraffic());
+			org.mockito.ArgumentCaptor<HttpRequest> requests = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+			verify(httpClient, times(3)).sendAsync(requests.capture(),
+					org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+			assertTrue(requests.getAllValues().get(1).uri().toString().contains("id=3"));
+		} finally {
+			client.close();
+		}
 	}
 
 	@Test
@@ -101,10 +143,10 @@ class HttpGmrpClientTest {
 
 		try {
 			InputUpdate update = client.fetch(Map.of()).blockingGet();
-			MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
+			GameSnapshot snapshot = assertInstanceOf(GameSnapshot.class, update.data().getPayload());
 
-			assertEquals(1, snapshot.count());
-			assertEquals("42", snapshot.users().getFirst().id());
+			assertEquals(1, snapshot.map().count());
+			assertEquals("42", snapshot.map().users().getFirst().id());
 			assertEquals(18, snapshot.chat().lastMessageId());
 			assertEquals("hello", snapshot.chat().messages().getFirst().payload().path("message").asText());
 			assertTrue(client.hasActiveUpdateStream());
@@ -140,10 +182,10 @@ class HttpGmrpClientTest {
 
 		try {
 			InputUpdate update = client.updates().firstOrError().timeout(3, TimeUnit.SECONDS).blockingGet();
-			MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
+			GameSnapshot snapshot = assertInstanceOf(GameSnapshot.class, update.data().getPayload());
 
-			assertEquals(1, snapshot.count());
-			assertEquals("42", snapshot.users().getFirst().id());
+			assertEquals(1, snapshot.map().count());
+			assertEquals("42", snapshot.map().users().getFirst().id());
 			assertEquals(18, snapshot.chat().lastMessageId());
 			assertEquals("live", snapshot.chat().messages().getFirst().payload().path("message").asText());
 			assertEquals(List.of("GET", "POST"), capturedRequestMethods(httpClient));

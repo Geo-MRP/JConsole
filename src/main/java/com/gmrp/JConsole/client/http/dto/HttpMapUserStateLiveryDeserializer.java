@@ -25,12 +25,12 @@ public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMap
 			}
 			try {
 				int idx = Integer.parseInt(text.trim());
-				return new HttpMapUserStateLivery(null, idx);
+				return new HttpMapUserStateLivery(null, idx, null);
 			} catch (NumberFormatException ignored) {
-				return new HttpMapUserStateLivery(text.trim(), null);
+				return new HttpMapUserStateLivery(text.trim(), null, null);
 			}
 		} else if (token == JsonToken.VALUE_NUMBER_INT) {
-			return new HttpMapUserStateLivery(null, toInteger(p.getBigIntegerValue()));
+			return new HttpMapUserStateLivery(null, toInteger(p.getBigIntegerValue()), null);
 		} else if (token == JsonToken.START_OBJECT) {
 			JsonNode node = p.getCodec().readTree(p);
 			String acPath = null;
@@ -44,7 +44,8 @@ public class HttpMapUserStateLiveryDeserializer extends JsonDeserializer<HttpMap
 			if (node.hasNonNull("idx")) {
 				idx = parseInteger(node.get("idx"));
 			}
-			return new HttpMapUserStateLivery(acPath, idx);
+			String url = node.hasNonNull("url") ? node.get("url").asText() : null;
+			return new HttpMapUserStateLivery(acPath, idx, url);
 		} else if (token == JsonToken.VALUE_NULL) {
 			return null;
 		}

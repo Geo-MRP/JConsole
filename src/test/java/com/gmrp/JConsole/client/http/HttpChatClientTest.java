@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,6 +64,13 @@ class HttpChatClientTest {
 			assertEquals("configured-origin", body.path("origin").asText());
 			assertEquals(4, body.path("acid").asInt());
 			assertEquals("", body.path("m").asText());
+			assertTrue(body.path("st").has("ge"));
+			assertTrue(body.path("st").has("ac"));
+			assertTrue(body.path("st").has("op"));
+			assertTrue(body.path("st").path("ge").isBoolean());
+			assertTrue(body.path("st").path("ac").isBoolean());
+			assertTrue(body.path("st").path("op").isBoolean());
+			assertFalse(body.path("st").has("gr"));
 			assertEquals("PHPSESSID=session-token", cookie.get());
 			assertTrue(client.hasActiveUpdateStream());
 			assertTrue(client.supportsFetch());

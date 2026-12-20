@@ -72,21 +72,34 @@ no remote endpoint is embedded in the source. `CLIENT_HTTP_TIMEOUT` and
 `CLIENT_HTTP_CHAT_TIMEOUT` are optional ISO-8601 durations and default to ten seconds.
 `CLIENT_HTTP_CHAT_POLL_INTERVAL` is an optional ISO-8601 duration that defaults
 to 500 milliseconds. The client combines map users and the latest chat batch in
-each `MapSnapshot`; chat polling does not replace map state. Chat message wire
-fields are preserved as JSON because the remote message schema is not yet stable
+each `GameSnapshot`, keeping chat state separate from its `MapSnapshot`; chat
+polling does not replace map state. Chat message wire fields are preserved as
+JSON because the remote message schema is not yet stable
 in this project. Polling retries transient failures and serializes overlapping
 requests to protect cursor state. The wrapper continues to use `CLIENT=HTTP`;
 there is no separate chat client mode.
 
+`CLIENT_HTTP_AIRCRAFT_CATALOG_ENDPOINT` is optional and should be an absolute
+URI pointing to GeoFS's aircraft loader (for example
+`https://www.geo-fs.com/models/aircraft/load.php`). When configured, the client
+resolves each distinct aircraft ID with an `id` query parameter and
+caches the returned aircraft name. Catalog lookup failures do not block map
+updates; aircraft names remain `null` when the endpoint is not configured or a
+name cannot be resolved.
+
 The map client converts its wire DTOs into domain `User` records. Unknown map
 fields are ignored. String user IDs remain strings; absent or invalid
-account/aircraft IDs, grounded state, airspeed, and timestamps remain `null`
-rather than being changed to plausible-looking zero values. Coordinates and
-velocities are represented by `GeoPose` and `Twist`; timestamps are represented
-as `Instant` with nanosecond precision. Aircraft livery name and index are
-retained when available. Invalid map entries are omitted, and the domain map
-count is the number of valid users in the snapshot. The source `co` vector is
-interpreted in `[latitude, longitude, altitude, roll, pitch, yaw]` order, and
+account/aircraft IDs, aircraft state flags, airspeed, and timestamps remain
+`null` rather than being changed to plausible-looking zero values. Coordinates
+and velocities are represented by `GeoPose` and `Twist`; timestamps are
+represented as `Instant` with nanosecond precision. Livery path, index, and
+source URL are retained when available. The map user's `ad` flag is exposed as
+`isTraffic`; it marks traffic/ADS-B users in GeoFS. Aircraft names are not
+present in the multiplayer map payload and remain `null` until resolved from
+the optional catalog. Invalid map entries are omitted, and the domain map count
+is calculated from the valid users in the snapshot rather than trusting the
+server-reported count. The source `co` vector is interpreted in
+`[latitude, longitude, altitude, roll, pitch, yaw]` order, and
 `ve` in `[linearX, linearY, linearZ, angularX, angularY, angularZ]` order.
 Altitude, velocity components, and airspeed are passed through as numeric
 source values without unit conversion; their exact units are not yet asserted
@@ -101,21 +114,32 @@ output is the JConsole domain API. A successful response has this shape:
 ```json
 {
   "data": {
-    "count": 1,
-    "chat": { "lastMessageId": 18, "messages": [] },
-    "users": [
-      {
-        "id": "player-id",
-        "accountId": null,
-        "callsign": "EXAMPLE",
-        "geoPose": null,
-        "isGrounded": null,
-        "twist": null,
-        "airspeed": null,
-        "aircraft": { "id": null, "name": null, "liveryIndex": null },
-        "timestamp": null
-      }
-    ]
+    "map": {
+      "count": 1,
+      "users": [
+        {
+          "id": "player-id",
+          "accountId": null,
+          "callsign": "EXAMPLE",
+          "isTraffic": null,
+          "geoPose": null,
+          "twist": null,
+          "airspeed": null,
+          "aircraft": {
+            "id": null,
+            "name": null,
+            "livery": { "aircraftPath": null, "liveryIndex": null, "sourceUrl": null },
+            "state": {
+              "gearDeployed": null,
+              "accessoryDeployed": null,
+              "optionalAnimatedPartDeployed": null
+            }
+          },
+          "timestamp": null
+        }
+      ]
+    },
+    "chat": { "lastMessageId": 18, "messages": [] }
   },
   "meta": {
     "apiVersion": 1,
@@ -126,7 +150,7 @@ output is the JConsole domain API. A successful response has this shape:
 }
 ```
 
-`data.count` counts valid domain users. `meta.snapshotTimestamp` and
+`data.map.count` counts valid domain users. `meta.snapshotTimestamp` and
 `meta.sequenceId` identify the core snapshot; `meta.attributes` carries
 protocol-neutral plugin attributes. The API version is explicitly included so
 the response contract can evolve deliberately.
