@@ -6,8 +6,9 @@ package com.gmrp.JConsole.model;
 public record Aircraft(
 		Integer id,
 		String name,
-		Integer liveryIndex) {
+		Livery livery,
+		AircraftState state) {
 	public Aircraft(Integer id, String name) {
-		this(id, name, null);
+		this(id, name, null, null);
 	}
 }

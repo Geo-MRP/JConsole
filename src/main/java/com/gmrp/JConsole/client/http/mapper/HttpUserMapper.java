@@ -4,11 +4,14 @@
 package com.gmrp.JConsole.client.http.mapper;
 
 import com.gmrp.JConsole.client.http.dto.HttpMapUser;
+import com.gmrp.JConsole.client.http.dto.HttpMapUserState;
 import com.gmrp.JConsole.model.Aircraft;
+import com.gmrp.JConsole.model.AircraftState;
 import com.gmrp.JConsole.model.AngularVelocity;
 import com.gmrp.JConsole.model.Coordinates;
 import com.gmrp.JConsole.model.GeoPose;
 import com.gmrp.JConsole.model.LinearVelocity;
+import com.gmrp.JConsole.model.Livery;
 import com.gmrp.JConsole.model.Orientation;
 import com.gmrp.JConsole.model.Position;
 import com.gmrp.JConsole.model.Twist;
@@ -33,19 +36,11 @@ public class HttpUserMapper {
 		GeoPose geoPose = mapGeoPose(dto.co());
 		Twist twist = mapTwist(dto.ve());
 
-		Boolean isGrounded = dto.st() == null ? null : mapGrounded(dto.st().gr());
 		Integer airspeed = dto.st() == null ? null : dto.st().as();
 
-		String aircraftName = null;
-		Integer liveryIndex = null;
-		if (dto.st() != null && dto.st().lv() != null && dto.st().lv().ac_path() != null) {
-			aircraftName = dto.st().lv().ac_path();
-		}
-		if (dto.st() != null && dto.st().lv() != null) {
-			liveryIndex = dto.st().lv().idx();
-		}
-
-		Aircraft aircraft = new Aircraft(dto.ac(), aircraftName, liveryIndex);
+		Livery livery = mapLivery(dto.st());
+		AircraftState aircraftState = mapAircraftState(dto.st());
+		Aircraft aircraft = new Aircraft(dto.ac(), null, livery, aircraftState);
 
 		Instant timestamp = mapTimestamp(dto.ti());
 
@@ -54,7 +49,6 @@ public class HttpUserMapper {
 				dto.acid(),
 				dto.cs(),
 				geoPose,
-				isGrounded,
 				twist,
 				airspeed,
 				aircraft,
@@ -75,14 +69,18 @@ public class HttpUserMapper {
 		}
 	}
 
-	private static Boolean mapGrounded(Integer value) {
-		if (Integer.valueOf(0).equals(value)) {
-			return false;
+	private static Livery mapLivery(HttpMapUserState state) {
+		if (state == null || state.lv() == null) {
+			return null;
 		}
-		if (Integer.valueOf(1).equals(value)) {
-			return true;
+		return new Livery(state.lv().ac_path(), state.lv().idx(), state.lv().url());
+	}
+
+	private static AircraftState mapAircraftState(HttpMapUserState state) {
+		if (state == null) {
+			return new AircraftState(null, null, null);
 		}
-		return null;
+		return new AircraftState(state.ge(), state.ac(), state.op());
 	}
 
 	private static GeoPose mapGeoPose(List<Double> co) {

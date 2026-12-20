@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.model.ChatSnapshot;
+import com.gmrp.JConsole.model.GameSnapshot;
 import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
 import io.reactivex.rxjava3.core.Flowable;
@@ -44,7 +45,7 @@ class HttpGmrpClientTest {
 			    "acid": 99,
 			    "ac": 3,
 			    "cs": "TEST",
-			    "st": {"gr": 0, "as": 120},
+			    "st": {"ge": 1, "ac": 0, "op": 1, "as": 120},
 			    "co": [48.0, 2.0, 1000.0, 0.0, 0.0, 90.0],
 			    "ve": [120.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 			    "ti": 1700000000.0
@@ -65,9 +66,10 @@ class HttpGmrpClientTest {
 		InputUpdate update = client.fetch(Map.of("requester", "test")).blockingGet();
 
 		assertTrue(client.supportsFetch());
-		MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
-		List<User> users = snapshot.users();
-		assertEquals(1, snapshot.count());
+		GameSnapshot snapshot = assertInstanceOf(GameSnapshot.class, update.data().getPayload());
+		MapSnapshot mapSnapshot = snapshot.map();
+		List<User> users = mapSnapshot.users();
+		assertEquals(1, mapSnapshot.count());
 		User user = users.getFirst();
 		assertEquals("42", user.id());
 		assertEquals("TEST", user.callsign());
@@ -101,10 +103,10 @@ class HttpGmrpClientTest {
 
 		try {
 			InputUpdate update = client.fetch(Map.of()).blockingGet();
-			MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
+			GameSnapshot snapshot = assertInstanceOf(GameSnapshot.class, update.data().getPayload());
 
-			assertEquals(1, snapshot.count());
-			assertEquals("42", snapshot.users().getFirst().id());
+			assertEquals(1, snapshot.map().count());
+			assertEquals("42", snapshot.map().users().getFirst().id());
 			assertEquals(18, snapshot.chat().lastMessageId());
 			assertEquals("hello", snapshot.chat().messages().getFirst().payload().path("message").asText());
 			assertTrue(client.hasActiveUpdateStream());
@@ -140,10 +142,10 @@ class HttpGmrpClientTest {
 
 		try {
 			InputUpdate update = client.updates().firstOrError().timeout(3, TimeUnit.SECONDS).blockingGet();
-			MapSnapshot snapshot = assertInstanceOf(MapSnapshot.class, update.data().getPayload());
+			GameSnapshot snapshot = assertInstanceOf(GameSnapshot.class, update.data().getPayload());
 
-			assertEquals(1, snapshot.count());
-			assertEquals("42", snapshot.users().getFirst().id());
+			assertEquals(1, snapshot.map().count());
+			assertEquals("42", snapshot.map().users().getFirst().id());
 			assertEquals(18, snapshot.chat().lastMessageId());
 			assertEquals("live", snapshot.chat().messages().getFirst().payload().path("message").asText());
 			assertEquals(List.of("GET", "POST"), capturedRequestMethods(httpClient));

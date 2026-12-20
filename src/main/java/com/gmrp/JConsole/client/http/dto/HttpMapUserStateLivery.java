@@ -9,7 +9,11 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 @JsonDeserialize(using = HttpMapUserStateLiveryDeserializer.class)
 public record HttpMapUserStateLivery(
 		@JsonProperty("ac_path") String ac_path,
-		@JsonProperty("idx") Integer idx) {
+		@JsonProperty("idx") Integer idx,
+		@JsonProperty("url") String url) {
+	public HttpMapUserStateLivery(String acPath, Integer index) {
+		this(acPath, index, null);
+	}
 
 	public String acPath() {
 		return ac_path;

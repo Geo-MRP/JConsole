@@ -26,6 +26,6 @@ public record HttpChatPollRequest(
 		ve = List.copyOf(ve);
 	}
 
-	public record State(boolean gr, int as) {
+	public record State(boolean ge, boolean ac, boolean op, int as) {
 	}
 }

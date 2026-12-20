@@ -136,7 +136,7 @@ public class HttpChatClient implements Client {
 				"1",
 				coordinates,
 				List.of(0, 0, 0, 0, 0, 0),
-				new HttpChatPollRequest.State(false, 200),
+				new HttpChatPollRequest.State(false, false, false, 200),
 				requestTime - (long) serverTimeOffset,
 				"",
 				lastMessageId);

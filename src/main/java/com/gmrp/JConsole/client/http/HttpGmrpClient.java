@@ -12,6 +12,7 @@ import com.gmrp.JConsole.client.http.mapper.HttpUserMapper;
 import com.gmrp.JConsole.core.DataEnvelope;
 import com.gmrp.JConsole.core.InputUpdate;
 import com.gmrp.JConsole.model.ChatSnapshot;
+import com.gmrp.JConsole.model.GameSnapshot;
 import com.gmrp.JConsole.model.MapSnapshot;
 import com.gmrp.JConsole.model.User;
 import io.reactivex.rxjava3.core.Flowable;
@@ -110,7 +111,8 @@ public class HttpGmrpClient implements Client {
 				.map(chatUpdate -> {
 					ChatSnapshot chat = (ChatSnapshot) chatUpdate.data().getPayload();
 					updateLatestChat(chat);
-					return new InputUpdate(new DataEnvelope(new MapSnapshot(latestUsers.get(), latestChat.get())));
+					return new InputUpdate(new DataEnvelope(new GameSnapshot(
+							new MapSnapshot(latestUsers.get()), latestChat.get())));
 				}));
 	}
 
@@ -133,7 +135,8 @@ public class HttpGmrpClient implements Client {
 		latestUsers.set(List.copyOf(users));
 		mapLoaded.set(true);
 		updateLatestChat((ChatSnapshot) chatUpdate.data().getPayload());
-		return new InputUpdate(new DataEnvelope(new MapSnapshot(latestUsers.get(), latestChat.get())));
+		return new InputUpdate(new DataEnvelope(new GameSnapshot(
+				new MapSnapshot(latestUsers.get()), latestChat.get())));
 	}
 
 	private void updateLatestChat(ChatSnapshot incoming) {

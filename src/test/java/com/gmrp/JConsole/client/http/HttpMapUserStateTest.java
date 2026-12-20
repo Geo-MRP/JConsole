@@ -18,11 +18,13 @@ class HttpMapUserStateTest {
 
 	@Test
 	void shouldDeserializeStringLivery() throws Exception {
-		String json = "{\"gr\":1,\"as\":8,\"lv\":\"3\"}";
+		String json = "{\"ge\":1,\"ac\":0,\"op\":1,\"as\":8,\"lv\":\"3\"}";
 		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
-		assertEquals(1, state.gr());
+		assertEquals(Boolean.TRUE, state.ge());
+		assertEquals(Boolean.FALSE, state.ac());
+		assertEquals(Boolean.TRUE, state.op());
 		assertEquals(8, state.as());
 		assertNotNull(state.lv());
 		assertNull(state.lv().ac_path());
@@ -31,36 +33,39 @@ class HttpMapUserStateTest {
 
 	@Test
 	void shouldDeserializeMissingLivery() throws Exception {
-		String json = "{\"gr\":1,\"as\":0}";
+		String json = "{\"ge\":1,\"ac\":0,\"op\":1,\"as\":0}";
 		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
-		assertEquals(1, state.gr());
+		assertEquals(Boolean.TRUE, state.ge());
+		assertEquals(Boolean.FALSE, state.ac());
+		assertEquals(Boolean.TRUE, state.op());
 		assertEquals(0, state.as());
 		assertNull(state.lv());
 	}
 
 	@Test
 	void shouldDeserializeObjectLivery() throws Exception {
-		String json = "{\"gr\":1,\"as\":120,\"lv\":{\"ac_path\":\"a350\",\"idx\":10071}}";
+		String json = "{\"ge\":1,\"as\":120,\"lv\":{\"ac_path\":\"a350\",\"idx\":10071,\"url\":\"https://example.test/airline.json\"}}";
 		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
-		assertEquals(1, state.gr());
+		assertEquals(Boolean.TRUE, state.ge());
 		assertEquals(120, state.as());
 		assertNotNull(state.lv());
 		assertEquals("a350", state.lv().ac_path());
 		assertEquals("a350", state.lv().acPath());
 		assertEquals(10071, state.lv().idx());
+		assertEquals("https://example.test/airline.json", state.lv().url());
 	}
 
 	@Test
 	void shouldDeserializeIntegerLivery() throws Exception {
-		String json = "{\"gr\":0,\"as\":250,\"lv\":10071}";
+		String json = "{\"ge\":0,\"as\":250,\"lv\":10071}";
 		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
-		assertEquals(0, state.gr());
+		assertEquals(Boolean.FALSE, state.ge());
 		assertEquals(250, state.as());
 		assertNotNull(state.lv());
 		assertNull(state.lv().ac_path());
@@ -69,7 +74,7 @@ class HttpMapUserStateTest {
 
 	@Test
 	void shouldDeserializeNullLivery() throws Exception {
-		String json = "{\"gr\":0,\"as\":0,\"lv\":null}";
+		String json = "{\"ge\":0,\"as\":0,\"lv\":null}";
 		HttpMapUserState state = objectMapper.readValue(json, HttpMapUserState.class);
 
 		assertNotNull(state);
@@ -77,17 +82,28 @@ class HttpMapUserStateTest {
 	}
 
 	@Test
-	void shouldDeserializeBooleanGroundedFlag() throws Exception {
-		HttpMapUserState grounded = objectMapper.readValue("{\"gr\":true,\"as\":120}", HttpMapUserState.class);
-		HttpMapUserState airborne = objectMapper.readValue("{\"gr\":false,\"as\":120}", HttpMapUserState.class);
+	void shouldDeserializeBooleanAircraftFlags() throws Exception {
+		HttpMapUserState state = objectMapper.readValue(
+				"{\"ge\":true,\"ac\":false,\"op\":true,\"as\":120}", HttpMapUserState.class);
 
-		assertEquals(1, grounded.gr());
-		assertEquals(0, airborne.gr());
+		assertEquals(Boolean.TRUE, state.ge());
+		assertEquals(Boolean.FALSE, state.ac());
+		assertEquals(Boolean.TRUE, state.op());
+	}
+
+	@Test
+	void shouldTreatInvalidAircraftFlagsAsUnknown() throws Exception {
+		HttpMapUserState state = objectMapper.readValue(
+				"{\"ge\":2,\"ac\":\"unknown\",\"op\":null}", HttpMapUserState.class);
+
+		assertNull(state.ge());
+		assertNull(state.ac());
+		assertNull(state.op());
 	}
 
 	@Test
 	void shouldPreserveOutOfRangeAirspeedAsUnknown() throws Exception {
-		HttpMapUserState state = objectMapper.readValue("{\"gr\":0,\"as\":8024386379}", HttpMapUserState.class);
+		HttpMapUserState state = objectMapper.readValue("{\"ge\":0,\"as\":8024386379}", HttpMapUserState.class);
 
 		assertNull(state.as());
 	}
@@ -100,7 +116,7 @@ class HttpMapUserStateTest {
 				  "acid":null,
 				  "ac":"",
 				  "cs":"TEST",
-				  "st":{"gr":null,"as":8024386379,"futureState":1},
+				  "st":{"gr":1,"ge":null,"as":8024386379,"futureState":1},
 				  "ti":null,
 				  "co":[],
 				  "ve":[]
@@ -112,7 +128,7 @@ class HttpMapUserStateTest {
 		assertEquals("player-with-text-id", map.users().getFirst().id());
 		assertNull(map.users().getFirst().acid());
 		assertNull(map.users().getFirst().ac());
-		assertNull(map.users().getFirst().st().gr());
+		assertNull(map.users().getFirst().st().ge());
 		assertNull(map.users().getFirst().st().as());
 		assertNull(map.users().getFirst().ti());
 	}
@@ -128,7 +144,7 @@ class HttpMapUserStateTest {
 				      "acid": 456,
 				      "ac": 1,
 				      "cs": "TEST1",
-				      "st": {"gr": 1, "as": 8, "lv": "3"},
+				      "st": {"ge": 1, "ac": 0, "op": 1, "as": 8, "lv": "3"},
 				      "co": [48.8566, 2.3522, 100.0, 0.0, 0.0, 90.0],
 				      "ve": [10.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 				      "ti": 1700000000.0
@@ -138,7 +154,7 @@ class HttpMapUserStateTest {
 				      "acid": 457,
 				      "ac": 2,
 				      "cs": "TEST2",
-				      "st": {"gr": 1, "as": 0},
+				      "st": {"ge": 0, "ac": 1, "op": 0, "as": 0},
 				      "co": [40.7128, -74.0060, 500.0, 0.0, 0.0, 180.0],
 				      "ve": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 				      "ti": 1700000001.0
@@ -148,7 +164,7 @@ class HttpMapUserStateTest {
 				      "acid": 458,
 				      "ac": 0,
 				      "cs": "TEST3",
-				      "st": {"gr": 0, "as": 250, "lv": {"ac_path": "a350", "idx": 10071}},
+				      "st": {"ge": 1, "ac": 0, "op": 1, "as": 250, "lv": {"ac_path": "a350", "idx": 10071}},
 				      "co": [51.5074, -0.1278, 30000.0, 0.0, 0.0, 270.0],
 				      "ve": [250.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 				      "ti": 1700000002.0
@@ -160,9 +176,13 @@ class HttpMapUserStateTest {
 		HttpMap response = objectMapper.readValue(json, HttpMap.class);
 		assertNotNull(response);
 		assertEquals(3, response.users().size());
+		assertEquals(Boolean.TRUE, response.users().get(0).st().ge());
+		assertEquals(Boolean.FALSE, response.users().get(0).st().ac());
+		assertEquals(Boolean.TRUE, response.users().get(0).st().op());
 		assertEquals(3, response.users().get(0).st().lv().idx());
 		assertNull(response.users().get(1).st().lv());
 		assertEquals("a350", response.users().get(2).st().lv().ac_path());
 		assertEquals(10071, response.users().get(2).st().lv().idx());
+		assertEquals(Boolean.TRUE, response.users().get(2).st().ge());
 	}
 }

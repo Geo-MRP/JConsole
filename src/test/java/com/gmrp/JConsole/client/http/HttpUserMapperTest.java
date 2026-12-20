@@ -27,8 +27,8 @@ class HttpUserMapperTest {
 
 	@Test
 	void shouldMapUserWithCustomAircraftLivery() {
-		HttpMapUserStateLivery livery = new HttpMapUserStateLivery("a350", 10071);
-		HttpMapUserState state = new HttpMapUserState(0, 240, livery);
+		HttpMapUserStateLivery livery = new HttpMapUserStateLivery("a350", 10071, "https://example.test/airline.json");
+		HttpMapUserState state = new HttpMapUserState(true, false, true, 240, livery);
 		HttpMapUser dto = new HttpMapUser(
 				"100",
 				200,
@@ -45,14 +45,18 @@ class HttpUserMapperTest {
 		assertEquals("100", user.id());
 		assertEquals(200, user.accountId());
 		assertEquals("AFR123", user.callsign());
-		assertEquals(Boolean.FALSE, user.isGrounded());
 		assertEquals(240, user.airspeed());
 		assertEquals(Instant.ofEpochSecond(1700000000L), user.timestamp());
 
 		assertNotNull(user.aircraft());
 		assertEquals(0, user.aircraft().id());
-		assertEquals("a350", user.aircraft().name());
-		assertEquals(10071, user.aircraft().liveryIndex());
+		assertNull(user.aircraft().name());
+		assertEquals("a350", user.aircraft().livery().aircraftPath());
+		assertEquals(10071, user.aircraft().livery().liveryIndex());
+		assertEquals("https://example.test/airline.json", user.aircraft().livery().sourceUrl());
+		assertEquals(Boolean.TRUE, user.aircraft().state().gearDeployed());
+		assertEquals(Boolean.FALSE, user.aircraft().state().accessoryDeployed());
+		assertEquals(Boolean.TRUE, user.aircraft().state().optionalAnimatedPartDeployed());
 
 		assertNotNull(user.geoPose());
 		assertEquals(48.8566, user.geoPose().position().coordinates().latitude());
@@ -74,7 +78,7 @@ class HttpUserMapperTest {
 	@Test
 	void shouldMapUserWithNumericLivery() {
 		HttpMapUserStateLivery livery = new HttpMapUserStateLivery(null, 3);
-		HttpMapUserState state = new HttpMapUserState(1, 10, livery);
+		HttpMapUserState state = new HttpMapUserState(false, true, false, 10, livery);
 		HttpMapUser dto = new HttpMapUser(
 				"101",
 				201,
@@ -88,16 +92,18 @@ class HttpUserMapperTest {
 		User user = HttpUserMapper.toDomain(dto);
 
 		assertNotNull(user);
-		assertEquals(Boolean.TRUE, user.isGrounded());
 		assertEquals(10, user.airspeed());
 		assertEquals(1, user.aircraft().id());
-		assertNull(user.aircraft().name());
-		assertEquals(3, user.aircraft().liveryIndex());
+		assertNull(user.aircraft().livery().aircraftPath());
+		assertEquals(3, user.aircraft().livery().liveryIndex());
+		assertEquals(Boolean.FALSE, user.aircraft().state().gearDeployed());
+		assertEquals(Boolean.TRUE, user.aircraft().state().accessoryDeployed());
+		assertEquals(Boolean.FALSE, user.aircraft().state().optionalAnimatedPartDeployed());
 	}
 
 	@Test
 	void shouldMapUserWithoutLivery() {
-		HttpMapUserState state = new HttpMapUserState(1, 0, null);
+		HttpMapUserState state = new HttpMapUserState(true, null, null, 0, null);
 		HttpMapUser dto = new HttpMapUser(
 				"102",
 				202,
@@ -111,11 +117,11 @@ class HttpUserMapperTest {
 		User user = HttpUserMapper.toDomain(dto);
 
 		assertNotNull(user);
-		assertEquals(Boolean.TRUE, user.isGrounded());
 		assertEquals(0, user.airspeed());
 		assertEquals(2, user.aircraft().id());
-		assertNull(user.aircraft().name());
-		assertNull(user.aircraft().liveryIndex());
+		assertNull(user.aircraft().livery());
+		assertEquals(Boolean.TRUE, user.aircraft().state().gearDeployed());
+		assertNull(user.aircraft().state().accessoryDeployed());
 	}
 
 	@Test
@@ -134,12 +140,12 @@ class HttpUserMapperTest {
 
 		assertNotNull(user);
 		assertEquals("abc", user.id());
-		assertNull(user.isGrounded());
 		assertNull(user.airspeed());
 		assertNull(user.geoPose());
 		assertNull(user.twist());
 		assertEquals(3, user.aircraft().id());
-		assertNull(user.aircraft().name());
+		assertNull(user.aircraft().livery());
+		assertNull(user.aircraft().state().gearDeployed());
 	}
 
 	@Test
@@ -149,7 +155,7 @@ class HttpUserMapperTest {
 				null,
 				null,
 				null,
-				new HttpMapUserState(null, null, null),
+				new HttpMapUserState(null, null, null, null, null),
 				null,
 				null,
 				new BigDecimal("1700000000.123456789"));
@@ -163,20 +169,19 @@ class HttpUserMapperTest {
 	}
 
 	@Test
-	void shouldTreatInvalidGroundedFlagsAndVectorsAsUnknown() {
+	void shouldTreatInvalidStateFlagsAndVectorsAsUnknown() {
 		HttpMapUser dto = new HttpMapUser(
 				"103",
 				null,
 				null,
 				"CES4",
-				new HttpMapUserState(2, null, null),
+				new HttpMapUserState(null, null, null, null, null),
 				java.util.Arrays.asList(48.0, 2.0, null, 0.0, 0.0, 0.0),
 				List.of(10.0, 0.0, 0.0, 0.0, 0.0, 0.0),
 				null);
 
 		User user = HttpUserMapper.toDomain(dto);
 
-		assertNull(user.isGrounded());
 		assertNull(user.airspeed());
 		assertNull(user.geoPose());
 		assertNotNull(user.twist());

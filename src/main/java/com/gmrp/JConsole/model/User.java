@@ -11,7 +11,6 @@ public record User(
 		String callsign,
 
 		GeoPose geoPose,
-		Boolean isGrounded,
 		Twist twist,
 		Integer airspeed,
 
