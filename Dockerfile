@@ -1,6 +1,11 @@
-FROM maven:3.9-eclipse-temurin-27 AS build
+FROM eclipse-temurin:27-jdk AS build
 
 WORKDIR /build
+
+# Install Maven
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends maven && \
+    rm -rf /var/lib/apt/lists/*
 
 # Resolve dependencies separately so source changes don't invalidate this layer.
 COPY pom.xml .
